@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Release workflow: a signed tag `v*` builds, checks and creates a draft GitHub Release.
 
 ### Changed
+- `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.
 - Documented the true minimum Node version (20.9) and enforce it with `engines` and `.nvmrc`.
 - README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
 

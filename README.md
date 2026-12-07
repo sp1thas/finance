@@ -132,6 +132,12 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 - Money is integer cents in the database and everywhere in code; format it with `src/lib/format.ts`.
 - The app trusts nothing the model says: every response is zod-validated, retried once with the error appended, and constrained to existing category paths.
 
+## Network exposure
+
+`npm run dev` and `npm start` bind to `127.0.0.1`, so the app is reachable only from the machine it runs on. There is no login yet: do not expose it to a network you do not control.
+
+If you deliberately need other devices to reach it (for example a home server), run `npx next start -H 0.0.0.0` behind a reverse proxy that authenticates, or wait for the built-in login. When a request arrives through a non-loopback host the UI shows a warning banner. The banner is a safeguard, not access control, and a proxy that rewrites the `Host` header can hide it.
+
 ## Licence
 
 Released under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, modify and self-host it freely; if you offer a modified version as a network service, you must make your source available to its users under the same licence.
