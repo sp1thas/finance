@@ -17,7 +17,7 @@ export function databasePath(): string {
   return join(dataHome(), "db.sqlite");
 }
 
-type GlobalCache = typeof globalThis & { __ledgerlensDb?: Db };
+type GlobalCache = typeof globalThis & { __pennyloomDb?: Db };
 
 function createDb(): Db {
   const home = dataHome();
@@ -35,8 +35,8 @@ function createDb(): Db {
 /** One connection per process, kept across Next's hot reloads. */
 export function getDb(): Db {
   const cache = globalThis as GlobalCache;
-  if (!cache.__ledgerlensDb) cache.__ledgerlensDb = createDb();
-  return cache.__ledgerlensDb;
+  if (!cache.__pennyloomDb) cache.__pennyloomDb = createDb();
+  return cache.__pennyloomDb;
 }
 
 export { schema };

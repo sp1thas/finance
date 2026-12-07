@@ -57,7 +57,7 @@ export default function DashboardPage() {
     return (
       <>
         <PageHeader
-          eyebrow="Ledgerlens"
+          eyebrow="Pennyloom"
           title="Parse a statement, then teach the ledger your taste"
           description="Upload a CSV with a little context. An LLM writes the parser as a prompt you can read and edit, the app dedupes by transaction id, and every categorisation you make can become a rule."
         />

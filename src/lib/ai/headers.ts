@@ -5,7 +5,7 @@
  * `X-OpenRouter-Title` is the display name; `X-Title` is kept for older
  * clients. A localhost referer only gets tracked when a title is sent too.
  */
-export const DEFAULT_APP_NAME = "Ledgerlens";
+export const DEFAULT_APP_NAME = "Pennyloom";
 export const DEFAULT_APP_URL = "http://localhost:3000";
 
 export function openRouterHeaders(input: {

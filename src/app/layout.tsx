@@ -1,16 +1,32 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { and, count, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { transactions } from "@/db/schema";
+import { ExposureBanner } from "@/components/exposure-banner";
 import { Sidebar } from "@/components/sidebar";
+import { isLoopbackHost } from "@/lib/exposure";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ledgerlens",
+  title: "Pennyloom",
   description: "Parse and categorise bank statements with an LLM you control.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host");
+  if (requestHeaders.get("x-pennyloom-bare") === "1") {
+    // Login and setup: no sidebar and no ledger queries before the user is signed in.
+    return (
+      <html lang="en">
+        <body>
+          {!isLoopbackHost(host) && <ExposureBanner host={host ?? ""} />}
+          {children}
+        </body>
+      </html>
+    );
+  }
   let uncategorized = 0;
   try {
     uncategorized =
@@ -26,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        {!isLoopbackHost(host) && <ExposureBanner host={host ?? ""} />}
         <div className="min-h-screen md:grid md:grid-cols-[224px_minmax(0,1fr)]">
           <Sidebar uncategorized={uncategorized} />
           <main className="min-w-0 px-5 py-8 md:px-10 md:py-10">

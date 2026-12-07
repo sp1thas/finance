@@ -3,10 +3,10 @@ import { DEFAULT_APP_NAME, DEFAULT_APP_URL, openRouterHeaders } from "@/lib/ai/h
 
 describe("OpenRouter attribution headers", () => {
   it("sends the modern title header and the legacy one", () => {
-    const headers = openRouterHeaders({ apiKey: "sk-or-test", appName: "Ledgerlens" });
+    const headers = openRouterHeaders({ apiKey: "sk-or-test", appName: "Pennyloom" });
     expect(headers.Authorization).toBe("Bearer sk-or-test");
-    expect(headers["X-OpenRouter-Title"]).toBe("Ledgerlens");
-    expect(headers["X-Title"]).toBe("Ledgerlens");
+    expect(headers["X-OpenRouter-Title"]).toBe("Pennyloom");
+    expect(headers["X-Title"]).toBe("Pennyloom");
     expect(headers["HTTP-Referer"]).toBe(DEFAULT_APP_URL);
   });
 
