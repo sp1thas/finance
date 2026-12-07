@@ -131,3 +131,7 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 - Tailwind is pinned to `4.3.0`: `4.3.5` depends on an ESM-only `magic-string`, which `require(esm)` cannot load on Node < 20.19. Bump only alongside a Node upgrade.
 - Money is integer cents in the database and everywhere in code; format it with `src/lib/format.ts`.
 - The app trusts nothing the model says: every response is zod-validated, retried once with the error appended, and constrained to existing category paths.
+
+## Licence
+
+Released under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, modify and self-host it freely; if you offer a modified version as a network service, you must make your source available to its users under the same licence.
