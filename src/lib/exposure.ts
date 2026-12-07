@@ -1,6 +1,6 @@
 /**
  * Whether a request's Host header names this machine only (loopback).
- * Ledgerlens has no login yet, so a non-loopback Host means the app is being
+ * Pennyloom has no login yet, so a non-loopback Host means the app is being
  * reached over a network and the UI warns about it.
  */
 export function isLoopbackHost(hostHeader: string | null | undefined): boolean {

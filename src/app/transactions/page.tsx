@@ -6,7 +6,7 @@ import { findDuplicateGroups, searchTransactions } from "@/lib/server/transactio
 import { DuplicatesPanel } from "./duplicates";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Transactions · Ledgerlens" };
+export const metadata: Metadata = { title: "Transactions · Pennyloom" };
 
 const PAGE_SIZE = 50;
 

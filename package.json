@@ -1,5 +1,5 @@
 {
-  "name": "ledgerlens",
+  "name": "pennyloom",
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "better-sqlite3": "^11.10.0",
+    "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",

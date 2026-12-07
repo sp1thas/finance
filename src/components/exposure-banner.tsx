@@ -9,7 +9,7 @@ export function ExposureBanner({ host }: { host: string }) {
     >
       <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <p>
-        This server is reachable beyond this computer (host <span className="font-mono">{host}</span>). Ledgerlens has no
+        This server is reachable beyond this computer (host <span className="font-mono">{host}</span>). Pennyloom has no
         login yet, so anyone who can reach it can read your ledger. Use the default loopback binding or put it behind
         something that authenticates.
       </p>

@@ -40,7 +40,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   models: DEFAULT_MODELS,
   apiKey: "",
-  appName: "Ledgerlens",
+  appName: "Pennyloom",
   autoAccept: false,
   autoAcceptThreshold: 0.9,
   reviewBatchSize: 40,

@@ -98,7 +98,7 @@ export function SettingsForm({
             <Input
               value={settings.appName}
               onChange={(event) => update("appName", event.target.value)}
-              placeholder="Ledgerlens"
+              placeholder="Pennyloom"
               maxLength={60}
             />
           </Field>
