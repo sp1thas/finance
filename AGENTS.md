@@ -44,6 +44,19 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 - UI uses the primitives in `src/components/ui/primitives.tsx` and the theme tokens in `src/app/globals.css`. Dark only, no new design system.
 - Any change to the export column list is a breaking change for downstream spreadsheets: append, never rename.
 
+## Roadmap and project management
+
+- Project management is hosted on GitHub: milestones (M0 to M6), issues and the repo's Project board. Nothing lives in another tool.
+- `ROADMAP.md` at the repo root is the planning narrative behind them (assessment, milestones, security programme, commercial view). It is deliberately kept local and uncommitted. Never `git add` it.
+- When the owner mentions the roadmap, a roadmap change or a product change (scope, priorities, dates, new or dropped features, decisions such as name, licence or pricing), reflect it as described in `ROADMAP.md`: update `ROADMAP.md` first, then mirror it on GitHub with `gh` (create, edit, move, relabel or close issues and milestones; keep the Project board in step). Say what changed on both sides.
+- Finished work: close the matching issue and tick the item in `ROADMAP.md`. New work discovered while coding: open an issue under the right milestone and add it to `ROADMAP.md`.
+- Issues are self-contained: the context, scope, acceptance criteria and milestone go directly in the issue body. Never link or mention `ROADMAP.md` in an issue or PR.
+- Every issue is delivered as a pull request: one issue, one branch, one PR whose description says `Closes #<issue>`. No direct pushes to `main`; the issue closes when the PR merges. Keep PRs small and scoped to their issue; split anything larger into more issues first.
+- A PR is ready when it has tests, updated docs, a CHANGELOG entry once one exists, and passing CI. Mention in the description which roadmap milestone it belongs to.
+- Open a PR for each issue you work on. Merge only after the owner approves it and CI is green; never merge on your own initiative.
+- If a roadmap item conflicts with a rule in this file (for example the Docker non-negotiable above), ask the owner, then change this file in the same change.
+- Seeding issues from `ROADMAP.md` is done by a script kept outside this repo; it skips existing issues, so re-running is safe.
+
 ## Commands
 
 ```bash
