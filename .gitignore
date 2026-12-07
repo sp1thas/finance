@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+build/
+
+.env
+.env.local
+.env.*.local
+
+# Local data never enters the repo
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+.DS_Store
+*.log
+coverage/
+next-env.d.ts
+tsconfig.tsbuildinfo

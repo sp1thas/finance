@@ -1,0 +1,133 @@
+# Ledgerlens
+
+Local-first app that turns bank statements — **CSV or Excel** — into one categorised CSV, using an LLM you choose on OpenRouter. The parser is not code — it is a prompt plus a compiled spec that you approve once per account and that then runs deterministically.
+
+## What it does
+
+1. **Upload** a CSV or XLSX with context: organisation, person, account type, currency, plus free-text notes.
+2. **Parse**: a heuristic first pass plus an optional LLM pass writes a versioned parser — prose for humans, JSON spec for execution. You preview raw→parsed side by side, edit either half, approve.
+3. **Deduplicate**: every row gets a ULID `id` and a fingerprint of account+date+amount+description. Re-importing an overlapping statement adds only what is new; same-day/same-amount rows with different text are imported and flagged as suspects.
+4. **Categorise**: approved rules first (zero tokens), then merchant memory, then an LLM batch constrained to the COICOP tree, then you. Every decision offers to become a rule, tested against history before it is saved.
+5. **Export** one CSV with stable ids, COICOP levels split out, and the rule prompt that made each decision.
+
+## Quick start
+
+Requires Node 20+ and no database server.
+
+```bash
+npm install
+cp .env.example .env.local     # set TXN_HOME and optionally OPENROUTER_API_KEY
+npm run dev                    # http://localhost:3000
+```
+
+Then open **Settings**, paste an OpenRouter key, and pick a model per task. Parsing, dedup, manual categorisation, the rule engine and export all work **without** a key; only parser drafting, AI suggestions and prose→matcher compilation need one.
+
+Default models are `openai/gpt-4o-mini` for all three tasks. Any OpenRouter model id works; the picker lists the live catalogue with prices.
+
+Every request carries OpenRouter app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
+
+## Where data lives
+
+`$TXN_HOME` (default `~/finance-data`) holds `db.sqlite`. The normalised CSV of every statement is stored there too, so an import can always be reproduced; spreadsheets are flattened to CSV on upload. Keep this directory out of the repo and out of any file-sync folder — SQLite and Syncthing do not mix. Override with `TXN_HOME`; the Settings screen shows the resolved paths.
+
+## How parsing works
+
+A parser has two halves, stored together:
+
+- `prompt` — a precise prose description of the file shape. This is the source of truth you audit and edit.
+- `spec` — the machine form: delimiter, header row, column names, date format, decimal/thousands convention, sign convention, status filter, fee handling, description template.
+
+Imports apply the spec deterministically, so they are free and reproducible. If a spec fails on a file (missing column, unparseable dates above a threshold), the import is blocked and the wizard offers to repair or regenerate. A new file with a changed header signature gets a new parser version; the previous one is archived.
+
+Spreadsheets are read with `exceljs` in `src/lib/ingest/file-to-csv.ts`: the first non-empty sheet becomes CSV, real Excel dates become ISO dates, and legacy `.xls` is refused with a clear message. From there a spreadsheet and a CSV are the same file.
+
+`src/lib/parser/guess.ts` is the bootstrap: it detects the delimiter, header, columns (Greek and English headers), date format and decimal convention without a model. The LLM refines that guess rather than starting from nothing.
+
+## Dedup
+
+- `fingerprint = sha256(account | date | amount | normalised description)` — unique per account, enforced by an index.
+- `similarityKey = account | date | amount` — used to flag suspects, never to drop rows.
+- `statements.file_hash` refuses the same file twice.
+- Exports carry both `id` and `fingerprint`, so merging two exports is a union keyed on `id`.
+
+## Transfers
+
+An outflow from one account and an inflow to another are the same money twice. `/transfers` proposes pairs (same amount, opposite signs, different accounts, within three days) with a confidence score and the reasons behind it. Confirming a pair parks both legs under `Equity:Internal-transfer:Account-transfer` and they stop counting as spend or income — in the dashboard, in analytics and in coverage. Pairs you dismiss are remembered, and unlinking restores both rows to uncategorised.
+
+This is what makes cross-account analytics honest: a top-up from checking into Revolut would otherwise appear as €300 of spending plus €300 of income.
+
+## Context and MCP
+
+`/context` holds the facts the transactions cannot tell: where the household lives, when its tax year starts, what housing costs, its goals and targets, each earner's employment and pay, and a **monthly cap per category** compared against actuals. People come from the accounts table — a family member without an account has no card yet.
+
+The same data is exposed over MCP at `/api/mcp` (streamable HTTP, bearer token generated on the Context page and rotatable there). The surface is deliberately **read-only**:
+
+- `get_context`, `list_accounts`, `list_categories`
+- `query_transactions`, `summarize_spending`, `budget_status`
+- `get_uncategorised`, `find_duplicates`, `list_rules`, `list_transfers`, `get_transaction`
+- resources: `ledger://context`, `ledger://taxonomy`, `ledger://accounts`
+- prompts: `monthly_review`, `family_budget_check`, `rule_from_merchants`
+
+Connecting a client:
+
+```json
+{
+  "mcp": {
+    "ledgerlens": {
+      "type": "remote",
+      "url": "http://localhost:3000/api/mcp",
+      "headers": { "Authorization": "Bearer <token from /context>" }
+    }
+  }
+}
+```
+
+An advisor can therefore see the household frame, the ledger and the budget positions, and can recommend — but every change still happens in the UI, where the owner approves it.
+
+## Rules
+
+A rule is `{ prompt text, matcher, category, priority, status, provenance }`. The matcher supports `contains`, `equals`, `starts_with`, `regex`, amount comparisons, direction, and AND/OR composition. Rules run in priority order, then specificity; the tester reports matches, conflicts and samples before approval, and can apply the rule to matching rows already in the ledger.
+
+In Review, **Suggest** runs the approved rules over the batch first and only sends what is left to the model, so a settled merchant costs nothing. Every categorisation — in the review queue or the transactions table — proposes a widening rule locally (no tokens). “Sharpen with AI” asks the rule compiler for a better matcher.
+
+Once a rule prompt is drafted, **Improve prompt** rewrites it against the project's own context — the taxonomy, the accounts, the rules already in force and the household conventions (bank text stays as printed, transfers and loan principal are not consumption, loan interest is a cost) — and lists what it clarified.
+
+## Analytics
+
+`/analytics` answers "where does the money go" over any range. Everything is derived from `transactions`; nothing is stored twice.
+
+- **Range**: presets (this month, last month, last 3 months, year to date, last 12 months, all time) or explicit dates. "All time" starts at the first transaction on file.
+- **Granularity**: day, week (ISO), month, quarter, year. A range too wide for daily bars steps the chart up to weeks or months and says so.
+- **Category depth**: division, group, class or leaf, so the same spend rolls up at four levels.
+- **Scopes**: `Everything` includes approved, suggested and uncategorised rows; `Settled only` keeps approved. `All outflows` includes transfers, cash and loan principal; `Consumption only` removes them and reports the excluded total separately.
+- **Uncategorised** is always its own series, KPI and panel — including it in the totals is the point.
+- Charts are Recharts: stacked spend bars with income on a dashed right-hand axis. Clicking a bar opens that period in Transactions; category rows and merchants link to their filtered lists.
+
+Aggregation is a pure function in `src/lib/analytics/aggregate.ts`, covered by unit tests (bucketing across ISO week and year boundaries, gap filling, depth rollups, previous-period comparison). The page reads the filter state from the URL, so any view is linkable.
+
+## Categories
+
+COICOP 2018 under `Expenses`: division, group, class, then an optional leaf. The first three levels are fixed. New categories can only be added as leaves, from the Categories screen, and are immediately available to rules, the categoriser and the export. Division **00 (Non-Consumption)** holds interest credited, direct taxes and transfers; `Expenses:Excluded` holds cash, loan principal and donations. Neither division counts as consumption.
+
+## Export columns
+
+`id, account_id, org, person, account_type, date, value_date, amount, currency, direction, description_raw, counterparty, vendor, category_path, coicop_division, coicop_group, coicop_class, coicop_leaf, confidence, status, source, rule_id, rule_prompt, statement_file, statement_row, fingerprint`
+
+UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal strings.
+
+## Scripts
+
+| command | what it does |
+| --- | --- |
+| `npm run dev` | dev server |
+| `npm run build` / `npm start` | production build and server |
+| `npm test` | vitest: value parsing, spec guessing, spec application, dedup, rule engine |
+| `npm run typecheck` | `tsc --noEmit` |
+
+Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step.
+
+## Notes
+
+- Tailwind is pinned to `4.3.0`: `4.3.5` depends on an ESM-only `magic-string`, which `require(esm)` cannot load on Node < 20.19. Bump only alongside a Node upgrade.
+- Money is integer cents in the database and everywhere in code; format it with `src/lib/format.ts`.
+- The app trusts nothing the model says: every response is zod-validated, retried once with the error appended, and constrained to existing category paths.

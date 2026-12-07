@@ -1,0 +1,114 @@
+import ExcelJS from "exceljs";
+
+export type IngestSource = "csv" | "xlsx";
+
+export type IngestResult = {
+  csv: string;
+  source: IngestSource;
+  sheetName?: string;
+  encoding?: string;
+};
+
+/** xlsx is a zip (PK), legacy xls is an OLE compound file. */
+export function looksLikeSpreadsheet(
+  buffer: Buffer,
+  filename: string,
+): IngestSource | "xls" | null {
+  const name = filename.toLowerCase();
+  if (name.endsWith(".xlsx") || name.endsWith(".xlsm")) return "xlsx";
+  if (name.endsWith(".xls")) return "xls";
+  if (buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b) return "xlsx";
+  if (
+    buffer.length >= 4 &&
+    buffer[0] === 0xd0 &&
+    buffer[1] === 0xcf &&
+    buffer[2] === 0x11 &&
+    buffer[3] === 0xe0
+  ) {
+    return "xls";
+  }
+  return null;
+}
+
+function decodeText(buffer: Buffer): { text: string; encoding: string } {
+  const utf8 = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
+  if (!utf8.includes("\uFFFD")) return { text: utf8, encoding: "utf-8" };
+  try {
+    // Greek bank exports are often Windows-1253.
+    return { text: new TextDecoder("windows-1253").decode(buffer), encoding: "windows-1253" };
+  } catch {
+    return { text: utf8, encoding: "utf-8" };
+  }
+}
+
+function isoDate(date: Date): string {
+  if (Number.isNaN(date.getTime())) return "";
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, "0"),
+    String(date.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function cellText(value: ExcelJS.CellValue): string {
+  if (value === null || value === undefined) return "";
+  if (value instanceof Date) return isoDate(value);
+  if (typeof value === "number") return String(value);
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
+  if (typeof value === "string") return value;
+
+  const record = value as unknown as Record<string, unknown>;
+  if (Array.isArray(record.richText)) {
+    return record.richText
+      .map((part) => (typeof (part as { text?: string }).text === "string" ? (part as { text: string }).text : ""))
+      .join("");
+  }
+  if (record.result instanceof Date) return isoDate(record.result);
+  if (typeof record.result === "number" || typeof record.result === "string") {
+    return String(record.result);
+  }
+  if (typeof record.text === "string") return record.text;
+  if ("error" in record) return "";
+  return "";
+}
+
+function escapeCsv(value: string): string {
+  return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/**
+ * Turns an uploaded file into CSV text. Spreadsheets are flattened to their
+ * first non-empty sheet; dates become ISO so the parser does not have to
+ * guess Excel's serial numbers.
+ */
+export async function fileToCsv(buffer: Buffer, filename: string): Promise<IngestResult> {
+  const kind = looksLikeSpreadsheet(buffer, filename);
+
+  if (kind === "xls") {
+    throw new Error("Legacy .xls is not supported. Save the sheet as .xlsx or CSV first.");
+  }
+
+  if (kind === "xlsx") {
+    const workbook = new ExcelJS.Workbook();
+    // exceljs types Buffer without @types/node's generics; the value is the same.
+    await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    const sheet =
+      workbook.worksheets.find((candidate) => candidate.rowCount > 0) ?? workbook.worksheets[0];
+    if (!sheet) throw new Error("The workbook has no sheets");
+
+    const lines: string[] = [];
+    sheet.eachRow({ includeEmpty: false }, (row) => {
+      const cells: string[] = [];
+      const width = Math.max(row.cellCount, 1);
+      for (let index = 1; index <= width; index += 1) {
+        cells.push(escapeCsv(cellText(row.getCell(index).value)));
+      }
+      lines.push(cells.join(","));
+    });
+
+    return { csv: lines.join("\n"), source: "xlsx", sheetName: sheet.name };
+  }
+
+  const { text, encoding } = decodeText(buffer);
+  return { csv: text.replace(/^\uFEFF/, ""), source: "csv", encoding };
+}

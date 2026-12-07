@@ -1,0 +1,64 @@
+# Ledgerlens — agent instructions
+
+Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LLM on OpenRouter.
+
+## Non-negotiables
+
+- **CSV or XLSX in, CSV out.** One canonical export. Spreadsheets are flattened to CSV on upload (`src/lib/ingest/file-to-csv.ts`) before anything else touches them; no per-bank parsing code. No Beancount, no Fava, no `just`, no Docker pipeline. Do not reintroduce them.
+- **Parsers are data, never code.** No bank-specific module, class, or config file. A parser is an LLM-authored prose prompt plus a JSON spec, versioned per account. If a bank needs special handling, it belongs in the spec or in user notes.
+- **Imports are deterministic.** Apply the stored spec. A model may author or repair a spec; it must not be in the row-by-row path of an import.
+- **Dedup is by id.** Every transaction has a ULID `id` and a `fingerprint` (account + date + amount + normalised description), unique per account. Never insert without both. Never silently drop a possible duplicate: insert it, flag it as a suspect, let the owner decide.
+- **The user decides.** No auto-accept by default. A rule is created `proposed`; only an `approved` rule may touch the ledger. Do not seed rules or categories nobody accepted.
+- **Rules are prompts.** A rule is prose plus a compiled matcher, and must be testable against history (matches, conflicts, samples) before approval.
+- **Taxonomy is fixed at the top.** COICOP 2018 under `Expenses`: division, group, class are immutable; only leaves may be added (`is_seed = 0`). Division 00 (`Expenses:Non-Consumption`) holds interest credited, direct taxes and transfers; `Expenses:Excluded` holds cash, loan principal and donations. Neither is consumption.
+- **MCP is read-only.** The endpoint at `/api/mcp` exposes analysis and context; it must never gain a tool that writes to the ledger, approves a rule or confirms a transfer. Writes stay in the UI, where the owner approves them.
+- **Context is user-authored.** Household and person facts are entered by the owner; never infer them from transactions or overwrite them from a model.
+- **No real data in the repo.** No statements, exports, `db.sqlite`, or model transcripts. Data lives at `$TXN_HOME` (default `~/finance-data`), outside the repo and outside sync folders. Test fixtures must be synthetic.
+- **Bank text stays verbatim.** `description` is what the bank printed; normalise only `counterparty`/`vendor`. Category paths are English.
+
+## Layout
+
+| path | responsibility |
+| --- | --- |
+| `src/db/schema.ts` | Drizzle schema |
+| `src/db/migrate.ts` | hand-written DDL, versioned via `PRAGMA user_version` — change with the schema and bump the version |
+| `src/lib/parser/` | spec schema, deterministic applier, heuristics, normalisation, prose description |
+| `src/lib/dedup.ts` | fingerprint and similarity keys |
+| `src/lib/rules/` | matcher schema, evaluation, ordering, history tests, local proposals |
+| `src/lib/transfers/` | cross-account pair matching (amount-exact, date window, scored) |
+| `src/lib/context/` | budget windows and progress maths |
+| `src/lib/mcp/` | MCP server, tools, resources, prompts (read-only) |
+| `src/app/context/` | household, people and budget-cap screen |
+| `src/lib/ai/` | OpenRouter client plus the three tasks: parser author, categoriser, rule compiler |
+| `src/lib/server/` | DB-backed reads and mutations shared by pages and routes |
+| `src/app/api/*` | mutations (route handlers) |
+| `src/app/*/page.tsx` | server components reading the DB directly |
+
+## Conventions
+
+- Money is integer cents in the database and in code; format with `src/lib/format.ts`.
+- Matched internal transfers are one movement, not spend plus income. Their legs carry `transfer_id`, live under `Equity:Internal-transfer`, and must be excluded from every total, rule application and analytics figure.
+- Analytics is derived, never stored. `src/lib/analytics/aggregate.ts` must stay pure and covered by tests; new chart behaviour belongs in `src/components/charts/` (client) with plain serialisable props.
+- All model output is zod-validated, retried once with the validation error appended, and constrained to existing category paths (`src/lib/ai/tasks.ts`).
+- API routes answer `{ error }` with a non-2xx status. Client helpers in `src/lib/client.ts` throw `ApiError`.
+- UI uses the primitives in `src/components/ui/primitives.tsx` and the theme tokens in `src/app/globals.css`. Dark only, no new design system.
+- Any change to the export column list is a breaking change for downstream spreadsheets: append, never rename.
+
+## Commands
+
+```bash
+npm run dev        # http://localhost:3000
+npm test           # parser, values, dedup, rule engine
+npm run typecheck
+npm run build
+```
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
