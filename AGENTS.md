@@ -1,4 +1,4 @@
-# Ledgerlens — agent instructions
+# Pennyloom — agent instructions
 
 Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LLM on OpenRouter.
 

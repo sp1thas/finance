@@ -5,7 +5,7 @@ import { EXPORT_COLUMNS, buildExport } from "@/lib/server/export";
 import { accountLabel, loadAccounts } from "@/lib/server/categories";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Export · Ledgerlens" };
+export const metadata: Metadata = { title: "Export · Pennyloom" };
 
 export default async function ExportPage({
   searchParams,

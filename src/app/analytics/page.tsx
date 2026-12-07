@@ -31,7 +31,7 @@ import { accountLabel, loadAccounts, loadCategories } from "@/lib/server/categor
 import { earliestTransactionDate, loadAnalyticsRows } from "@/lib/server/analytics";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Analytics · Ledgerlens" };
+export const metadata: Metadata = { title: "Analytics · Pennyloom" };
 
 const GRANULARITIES: { key: Granularity; label: string }[] = [
   { key: "day", label: "Day" },
