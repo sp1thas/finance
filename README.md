@@ -12,7 +12,7 @@ Local-first app that turns bank statements — **CSV or Excel** — into one cat
 
 ## Quick start
 
-Requires Node 20+ and no database server.
+Requires Node 20.9 or newer (22 LTS recommended) and no database server.
 
 ```bash
 npm install
@@ -121,7 +121,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | --- | --- |
 | `npm run dev` | dev server |
 | `npm run build` / `npm start` | production build and server |
-| `npm test` | vitest: value parsing, spec guessing, spec application, dedup, rule engine |
+| `npm test` | vitest: value parsing, spec guessing, spec application, dedup, duplicates, transfers, analytics, context, headers, ingest |
 | `npm run typecheck` | `tsc --noEmit` |
 
 Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step.
