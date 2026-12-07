@@ -135,3 +135,7 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 ## Licence
 
 Released under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, modify and self-host it freely; if you offer a modified version as a network service, you must make your source available to its users under the same licence.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
