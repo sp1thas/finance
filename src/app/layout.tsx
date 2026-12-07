@@ -14,7 +14,19 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const host = (await headers()).get("host");
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("host");
+  if (requestHeaders.get("x-pennyloom-bare") === "1") {
+    // Login and setup: no sidebar and no ledger queries before the user is signed in.
+    return (
+      <html lang="en">
+        <body>
+          {!isLoopbackHost(host) && <ExposureBanner host={host ?? ""} />}
+          {children}
+        </body>
+      </html>
+    );
+  }
   let uncategorized = 0;
   try {
     uncategorized =

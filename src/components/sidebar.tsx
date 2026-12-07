@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeftRight,
   BookOpen,
@@ -12,10 +12,12 @@ import {
   FolderTree,
   LayoutGrid,
   ListFilter,
+  LogOut,
   Settings2,
   Upload,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { postJson } from "@/lib/client";
 
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutGrid },
@@ -33,6 +35,16 @@ const NAV = [
 
 export function Sidebar({ uncategorized }: { uncategorized: number }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const signOut = async () => {
+    try {
+      await postJson("/api/auth/logout", {});
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
+  };
 
   return (
     <aside className="border-b border-line bg-panel/60 backdrop-blur md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r">
@@ -87,6 +99,14 @@ export function Sidebar({ uncategorized }: { uncategorized: number }) {
             <Settings2 className="h-4 w-4 text-faint" strokeWidth={1.75} />
             Settings
           </Link>
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted transition-colors hover:bg-panel2/60 hover:text-ink"
+          >
+            <LogOut className="h-4 w-4 text-faint" strokeWidth={1.75} />
+            Sign out
+          </button>
           <div className="rounded-lg border border-line bg-panel px-3 py-2 text-[11px] leading-relaxed text-faint">
             Local-first. SQLite on this machine, OpenRouter for the model.
           </div>
