@@ -132,11 +132,19 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 - Money is integer cents in the database and everywhere in code; format it with `src/lib/format.ts`.
 - The app trusts nothing the model says: every response is zod-validated, retried once with the error appended, and constrained to existing category paths.
 
+## Sign-in
+
+The first time you open the app it asks you to choose a password (at least 12 characters). It is stored only as a salted scrypt hash. After that every page and API route requires signing in, except `/api/mcp`, which has its own bearer token.
+
+- Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Changing the password signs everyone out.
+- Every state-changing request must come from the same origin, which blocks cross-site request forgery.
+- Repeated wrong passwords are slowed down (5 free attempts, then growing delays up to 15 minutes).
+- First-run setup is only accepted from the machine running the server (`http://localhost:3000/setup`). For a headless install, set `PENNYLOOM_PASSWORD` in the environment; it is used only when no password exists yet.
+- Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then open `/setup` again.
+
 ## Network exposure
 
-`npm run dev` and `npm start` bind to `127.0.0.1`, so the app is reachable only from the machine it runs on. There is no login yet: do not expose it to a network you do not control.
-
-If you deliberately need other devices to reach it (for example a home server), run `npx next start -H 0.0.0.0` behind a reverse proxy that authenticates, or wait for the built-in login. When a request arrives through a non-loopback host the UI shows a warning banner. The banner is a safeguard, not access control, and a proxy that rewrites the `Host` header can hide it.
+`npm run dev` and `npm start` bind to `127.0.0.1`, so the app is reachable only from the machine it runs on. If you deliberately need other devices to reach it (for example a home server), run `npx next start -H 0.0.0.0` behind a reverse proxy that terminates HTTPS; the password and your ledger would otherwise cross the network in clear text. When a request arrives through a non-loopback host the UI shows a warning banner. The banner is a safeguard, not access control, and a proxy that rewrites the `Host` header can hide it.
 
 ## Licence
 

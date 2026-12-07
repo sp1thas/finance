@@ -18,9 +18,9 @@ The project is pre-beta. Only the latest commit on `main` is supported until the
 
 ## Scope and known limitations
 
-Pennyloom is a local-first, single-user app. Today it is meant to run on a trusted machine and it has no login: do not expose its port to a network you do not control. Authentication, a loopback-only default and other hardening are tracked as open issues, so reports about the missing login itself are already known. Reports about anything else are welcome, in particular:
+Pennyloom is a local-first, single-user app. It binds to loopback by default and protects the UI and API with a single app password and a signed session cookie. Do not expose it to a network you do not control without HTTPS. Remaining hardening is tracked as open issues. Reports are welcome, in particular:
 
-- authentication or authorisation bypass once login exists, and the MCP endpoint at `/api/mcp`
+- authentication or authorisation bypass, session or CSRF weaknesses, and the MCP endpoint at `/api/mcp` (its tokens are still being hardened)
 - unsafe handling of uploaded CSV/XLSX files (resource exhaustion, parser bugs)
 - injection through bank text (CSV/formula injection in exports, prompt injection into the model calls)
 - leakage of the LLM API key or of ledger data
