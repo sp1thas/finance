@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Release workflow: a signed tag `v*` builds, checks and creates a draft GitHub Release.
 
 ### Changed
+- Renamed the project from Ledgerlens to **Pennyloom** (package, UI, MCP server name, export file name).
 - Documented the true minimum Node version (20.9) and enforce it with `engines` and `.nvmrc`.
 - README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
 

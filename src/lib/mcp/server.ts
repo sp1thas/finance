@@ -46,10 +46,10 @@ function compactTransaction(row: {
 
 export function buildMcpServer(): McpServer {
   const server = new McpServer(
-    { name: "ledgerlens", version: "1.0.0" },
+    { name: "pennyloom", version: "1.0.0" },
     {
       instructions:
-        "Ledgerlens is a household ledger. Start with get_context, then read the numbers with summarize_spending, query_transactions or budget_status before advising. All tools are read-only; categories must come from list_categories.",
+        "Pennyloom is a household ledger. Start with get_context, then read the numbers with summarize_spending, query_transactions or budget_status before advising. All tools are read-only; categories must come from list_categories.",
     },
   );
 

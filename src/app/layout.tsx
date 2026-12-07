@@ -6,7 +6,7 @@ import { Sidebar } from "@/components/sidebar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ledgerlens",
+  title: "Pennyloom",
   description: "Parse and categorise bank statements with an LLM you control.",
 };
 

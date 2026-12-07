@@ -41,7 +41,7 @@ export function Sidebar({ uncategorized }: { uncategorized: number }) {
           <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-[13px] font-bold text-[#04150c]">
             L
           </span>
-          <span className="text-[15px] font-semibold tracking-tight">Ledgerlens</span>
+          <span className="text-[15px] font-semibold tracking-tight">Pennyloom</span>
         </Link>
 
         <nav className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">

@@ -1,4 +1,4 @@
-# Ledgerlens
+# Pennyloom
 
 Local-first app that turns bank statements — **CSV or Excel** — into one categorised CSV, using an LLM you choose on OpenRouter. The parser is not code — it is a prompt plus a compiled spec that you approve once per account and that then runs deterministically.
 
@@ -73,7 +73,7 @@ Connecting a client:
 ```json
 {
   "mcp": {
-    "ledgerlens": {
+    "pennyloom": {
       "type": "remote",
       "url": "http://localhost:3000/api/mcp",
       "headers": { "Authorization": "Bearer <token from /context>" }
