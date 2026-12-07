@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - GitHub Actions: CI (typecheck, test, build, production `npm audit`) and CodeQL, with actions pinned by SHA.
 - Dependabot for npm and GitHub Actions; issue forms and a pull request template.
 
+- Release workflow: a signed tag `v*` builds, checks and creates a draft GitHub Release.
+
 ### Changed
 - Documented the true minimum Node version (20.9) and enforce it with `engines` and `.nvmrc`.
 - README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
