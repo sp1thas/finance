@@ -14,6 +14,7 @@ import {
   LayoutGrid,
   ListFilter,
   LogOut,
+  Receipt,
   Settings2,
   Upload,
   Wallet,
@@ -34,6 +35,7 @@ const NAV = [
   { href: "/parsers", label: "Parsers", icon: FolderTree },
   { href: "/categories", label: "Categories", icon: FolderTree },
   { href: "/context", label: "Context", icon: BookOpen },
+  { href: "/e-spending", label: "E-spending", icon: Receipt },
   { href: "/export", label: "Export", icon: Download },
 ];
 
