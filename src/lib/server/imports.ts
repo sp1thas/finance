@@ -9,6 +9,7 @@ import { ulid } from "@/lib/ids";
 import { applyParserSpec, hasBlockingAnomalies, type Anomaly } from "@/lib/parser/apply";
 import { guessSpec } from "@/lib/parser/guess";
 import { headerSignature, type ParserSpec } from "@/lib/parser/spec";
+import { autofillStatementBalances, type StatementBalances } from "@/lib/server/balances";
 
 /**
  * The upload and import steps shared by the route handlers and the demo data
@@ -156,6 +157,8 @@ export type ImportOutcome = {
   parserId: string;
   version: number;
   stats: ReturnType<typeof applyParserSpec>["stats"];
+  /** Opening and closing balance, read from the file's balance column when it is consistent. */
+  balances: StatementBalances;
 };
 
 /**
@@ -253,5 +256,6 @@ export function importStatement(input: { statementId: string; prompt: string; sp
     .where(eq(statements.id, statement.id))
     .run();
 
-  return { report, parserId, version, stats: parsed.stats };
+  const balances = autofillStatementBalances(statement.id, parsed.transactions);
+  return { report, parserId, version, stats: parsed.stats, balances };
 }

@@ -59,6 +59,10 @@ export const statements = sqliteTable(
     importedAt: text("imported_at"),
     /** One of the synthetic demo statements, not something the owner uploaded. */
     isDemo: integer("is_demo", { mode: "boolean" }).notNull().default(false),
+    /** Optional statement balances in cents, for reconciliation (see src/lib/reconcile.ts). */
+    openingBalanceCents: integer("opening_balance_cents"),
+    closingBalanceCents: integer("closing_balance_cents"),
+    balanceSource: text("balance_source"), // file | manual
   },
   (t) => [
     uniqueIndex("statements_file_hash").on(t.fileHash),

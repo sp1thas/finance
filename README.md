@@ -108,6 +108,18 @@ CSV text is decoded as UTF-8 when it is valid UTF-8 and as windows-1253 otherwis
 
 Deleting a statement (Accounts → **Delete**, or **Undo import** right after importing; both ask first, through `DELETE /api/statements/:id` behind the sign-in) removes its transactions and everything derived from them: decisions, categories and approvals on those rows, and every transfer pair they are a leg of. The other leg of a confirmed transfer goes back to uncategorised so it can be paired again. Dedup is then re-evaluated for the account: the remaining statements are re-applied with their parsers, so rows that had been skipped as duplicates of the deleted ones come back under their own statement (rows you deleted on purpose stay deleted). Suspects, transfer suggestions and analytics are derived from the ledger and follow. The rows are not tombstoned, so the same file can be uploaded again.
 
+## Balance reconciliation
+
+Each imported statement can carry an optional opening and closing balance, in integer cents. If the parser maps a balance column and every row agrees with its neighbour (previous balance plus amount, in file order, oldest or newest first), both are filled in from the file at import. Otherwise, or to correct them, type them right after the import or later on Accounts (`PATCH /api/statements/:id` with `openingCents` and `closingCents`, `null` to clear). Typed balances are never overwritten by the file.
+
+Accounts then checks each account:
+
+- **Mismatch**: the statement's transactions, as they stand in the ledger, do not add up to closing minus opening. The statement is re-parsed with the parser that imported it and each distinct row is looked up by fingerprint, so rows another overlapping statement brought in still count, while rows dedup skipped or you deleted do not. A same-day repeat that dedup kept only once shows up here.
+- **Gap**: a statement's opening balance differs from the previous statement's balance. Statements are ordered by their first and last booking date; when two overlap they are not compared.
+- **Running balance**: each statement's closing balance, or the last known balance carried forward with its transactions, and the account's latest balance with its date.
+
+Transfers count in reconciliation: they move real money in and out of the account, even though they are excluded from spend and income totals.
+
 ## Transfers
 
 An outflow from one account and an inflow to another are the same money twice. `/transfers` proposes pairs (same amount, opposite signs, different accounts, within three days) with a confidence score and the reasons behind it. Confirming a pair parks both legs under `Equity:Internal-transfer:Account-transfer` and they stop counting as spend or income — in the dashboard, in analytics and in coverage. Pairs you dismiss are remembered, and unlinking restores both rows to uncategorised.

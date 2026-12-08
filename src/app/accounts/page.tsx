@@ -1,8 +1,10 @@
 import { DeleteStatementButton } from "./delete-statement";
+import { StatementBalancesEditor } from "./statement-balances";
 import { DemoControls } from "@/components/demo-controls";
 import { Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { displayDate, plural } from "@/lib/format";
-import { loadAccountsOverview } from "@/lib/server/accounts";
+import { displayDate, money, plural } from "@/lib/format";
+import type { StatementReconciliation } from "@/lib/reconcile";
+import { loadAccountsOverview, type AccountOverview } from "@/lib/server/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,7 @@ export default function AccountsPage() {
                   </span>
                 }
                 description={`${account.currency} · ${plural(account.transactionCount, "transaction")} · ${plural(account.statements.length, "statement")}`}
+                actions={<AccountBalance account={account} />}
               />
               {account.statements.length === 0 ? (
                 <p className="px-5 py-4 text-[13px] text-muted">No statements uploaded to this account yet.</p>
@@ -71,6 +74,22 @@ export default function AccountsPage() {
                           {statement.rowCount > 0 ? ` from ${plural(statement.rowCount, "row")}` : ""} ·{" "}
                           {displayDate(statement.importedAt ?? statement.createdAt)}
                         </div>
+                        {statement.status === "imported" ? (
+                          <div className="mt-1 space-y-1">
+                            <StatementBalancesEditor
+                              statementId={statement.id}
+                              currency={account.currency}
+                              initial={{
+                                openingCents: statement.openingBalanceCents,
+                                closingCents: statement.closingBalanceCents,
+                                source: statement.balanceSource,
+                              }}
+                            />
+                            {statement.reconciliation ? (
+                              <ReconciliationNote result={statement.reconciliation} currency={account.currency} />
+                            ) : null}
+                          </div>
+                        ) : null}
                       </div>
                       <DeleteStatementButton
                         statementId={statement.id}
@@ -86,5 +105,62 @@ export default function AccountsPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** The account's latest known balance and how many reconciliation problems it has. */
+function AccountBalance({ account }: { account: AccountOverview }) {
+  const result = account.reconciliation;
+  if (!result) return null;
+  const problems = result.mismatches + result.gaps;
+  return (
+    <div className="flex flex-col items-end gap-1 text-right">
+      {result.balanceCents !== null ? (
+        <span className="text-[13px] text-ink tnum">
+          Balance {money(result.balanceCents, account.currency)}
+          <span className="text-faint"> on {displayDate(result.balanceDate)}</span>
+        </span>
+      ) : null}
+      {problems > 0 ? (
+        <Badge tone="warn">{plural(problems, "balance problem")}</Badge>
+      ) : result.statements.some((statement) => statement.status === "ok") ? (
+        <Badge tone="accent">Balances match</Badge>
+      ) : null}
+    </div>
+  );
+}
+
+/** One statement's reconciliation: what its rows add up to against its balances, and any gap before it. */
+function ReconciliationNote({ result, currency }: { result: StatementReconciliation; currency: string }) {
+  const notes: { text: string; warn: boolean }[] = [];
+  if (result.status === "ok") {
+    notes.push({ text: "Transactions match the balance change", warn: false });
+  } else if (result.status === "mismatch" && result.differenceCents !== null && result.expectedChangeCents !== null) {
+    notes.push({
+      text: `Transactions add up to ${money(result.movementCents, currency)}, but the balance changed by ${money(result.expectedChangeCents, currency)} (off by ${money(result.differenceCents, currency)})`,
+      warn: true,
+    });
+  }
+  if (result.gapCents !== null && result.gapCents !== 0) {
+    notes.push({
+      text: `Opening balance differs from the previous closing balance by ${money(result.gapCents, currency)}`,
+      warn: true,
+    });
+  }
+  if (result.overlapsPrevious && result.openingCents !== null) {
+    notes.push({ text: "Dates overlap the previous statement, so the two are not compared", warn: false });
+  }
+  if (result.runningBalanceCents !== null && result.closingCents === null) {
+    notes.push({ text: `Running balance ${money(result.runningBalanceCents, currency)}`, warn: false });
+  }
+  if (notes.length === 0) return null;
+  return (
+    <ul className="space-y-0.5 text-[12px]">
+      {notes.map((note) => (
+        <li key={note.text} className={note.warn ? "text-warn" : "text-faint"}>
+          {note.text}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,5 +1,21 @@
+import { z } from "zod";
+import { MAX_BALANCE_CENTS, setStatementBalances } from "@/lib/server/balances";
 import { deleteStatement } from "@/lib/server/statements";
-import { fail, json } from "@/lib/server/http";
+import { fail, json, readJson } from "@/lib/server/http";
+
+const balance = z.number().int().min(-MAX_BALANCE_CENTS).max(MAX_BALANCE_CENTS).nullable();
+const balancesSchema = z.object({ openingCents: balance, closingCents: balance });
+
+/** Sets or clears the statement's opening and closing balances (integer cents, null to clear). */
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await context.params;
+    const body = balancesSchema.parse(await readJson(request));
+    return json(setStatementBalances(id, body));
+  } catch (error) {
+    return fail(error);
+  }
+}
 
 /**
  * Import undo: deletes the statement, its transactions and what derives from
