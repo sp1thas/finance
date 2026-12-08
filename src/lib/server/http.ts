@@ -1,6 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { AiError } from "@/lib/ai/client";
+import { PublicError } from "@/lib/errors";
 
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -23,8 +25,13 @@ export function fail(error: unknown) {
   if (error instanceof AiError) {
     return bad(error.message, error.status ?? 502);
   }
-  const message = error instanceof Error ? error.message : "Unexpected error";
-  return bad(message, 500);
+  if (error instanceof PublicError) {
+    return bad(error.message, error.status);
+  }
+  // Anything else may carry paths, SQL or stack details: log them here, tell the client only an id.
+  const id = randomBytes(4).toString("hex");
+  console.error(`[error ${id}]`, error);
+  return bad(`Something went wrong (error id ${id}). The details are in the server log.`, 500);
 }
 
 export async function readJson<T>(request: Request): Promise<T> {
