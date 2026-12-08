@@ -43,6 +43,32 @@ export function plural(count: number, word: string, suffix = "s"): string {
   return `${count} ${word}${count === 1 ? "" : suffix}`;
 }
 
+/**
+ * Reads an amount typed by the owner into integer cents without going through
+ * floating point: an optional sign, digits, and up to two decimals after `.`
+ * or `,`. Spaces and apostrophes are ignored, so "1 234,56" works; other
+ * grouping is not guessed. Empty input is null; anything else unreadable is
+ * undefined.
+ */
+export function parseCentsInput(text: string): number | null | undefined {
+  const value = text
+    .replace(/[\s' ]/g, "")
+    .replace(/^\+/, "")
+    .replace(/^[−–]/, "-");
+  if (value === "") return null;
+  const match = /^(-?)(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(value);
+  if (!match) return undefined;
+  const cents = Number(match[2]) * 100 + Number((match[3] ?? "").padEnd(2, "0"));
+  return match[1] === "-" ? -cents : cents;
+}
+
+/** Cents as a plain editable amount ("-1234.50"), the inverse of parseCentsInput. */
+export function centsToInput(cents: number | null | undefined): string {
+  if (cents === null || cents === undefined) return "";
+  const absolute = Math.abs(cents);
+  return `${cents < 0 ? "-" : ""}${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
+}
+
 export function statusTone(status: string): "accent" | "warn" | "neutral" | "danger" | "info" {
   switch (status) {
     case "approved":

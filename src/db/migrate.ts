@@ -278,6 +278,14 @@ ALTER TABLE accounts ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE statements ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
 `,
   },
+  {
+    version: 8,
+    sql: `
+ALTER TABLE statements ADD COLUMN opening_balance_cents INTEGER;
+ALTER TABLE statements ADD COLUMN closing_balance_cents INTEGER;
+ALTER TABLE statements ADD COLUMN balance_source TEXT;
+`,
+  },
 ];
 
 /** The schema version this build of the code expects (`PRAGMA user_version`). */
