@@ -89,7 +89,7 @@ Stated plainly, because they are real:
 - **No security headers yet** (CSP, frame options) beyond what Next.js sets by default.
 - **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
 - **Single process throttling and rate limits** reset when the app restarts.
-- **No encrypted backups yet.** Backup and restore are on the roadmap; until then copy `$TXN_HOME` yourself.
+- **Backups are not encrypted.** Snapshots in `$TXN_HOME/backups/` hold the full ledger in plaintext, and the config JSON holds your context; protect them like the database (see [backup.md](backup.md)). A snapshot is a full copy of the database, so it also holds the OpenRouter key if it was entered in Settings, the sign-in password hash and the session secret; the config JSON holds none of those.
 
 ## Reviewing this document
 

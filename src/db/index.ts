@@ -1,32 +1,20 @@
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { runMigrations } from "./migrate";
+import { openDatabase } from "./backup";
+import { dataHome, databasePath } from "./paths";
 import { seedDatabase } from "./seed";
 import * as schema from "./schema";
 
-export type Db = BetterSQLite3Database<typeof schema>;
+/** Drizzle over the single better-sqlite3 connection, reachable as `$client` (backups use it). */
+export type Db = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
 
-export function dataHome(): string {
-  return process.env.TXN_HOME ?? join(homedir(), "finance-data");
-}
-
-export function databasePath(): string {
-  return join(dataHome(), "db.sqlite");
-}
+export { dataHome, databasePath };
 
 type GlobalCache = typeof globalThis & { __pennyloomDb?: Db };
 
 function createDb(): Db {
-  const home = dataHome();
-  mkdirSync(home, { recursive: true });
-  const sqlite = new Database(databasePath());
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 5000");
-  runMigrations(sqlite);
+  // Refuses a newer schema and snapshots the database before migrating it.
+  const sqlite = openDatabase(dataHome());
   const db = drizzle(sqlite, { schema });
   seedDatabase(db);
   return db;

@@ -30,6 +30,17 @@ Every request carries OpenRouter app attribution: `X-OpenRouter-Title` (editable
 
 `$TXN_HOME` (default `~/finance-data`) holds `db.sqlite`. The normalised CSV of every statement is stored there too, so an import can always be reproduced; spreadsheets are flattened to CSV on upload. Keep this directory out of the repo and out of any file-sync folder — SQLite and Syncthing do not mix. Override with `TXN_HOME`; the Settings screen shows the resolved paths.
 
+## Backup and restore
+
+Do not copy `db.sqlite` by hand while the app runs (WAL mode makes that unsafe). Instead:
+
+- **Snapshots** of the whole database are taken with SQLite `VACUUM INTO` into `$TXN_HOME/backups/`: on demand (Settings → Backups, or `npm run backup`), every 24 hours while the server runs (`PENNYLOOM_BACKUP_INTERVAL_HOURS`, `PENNYLOOM_BACKUP_KEEP`), and automatically before any schema migration.
+- **Restore** a snapshot with the app stopped: `npm run restore -- <snapshot.sqlite>` into an empty `TXN_HOME`, or add `--force` to replace an existing database (which is saved as a `pre-restore` snapshot first).
+- **Config backup**: accounts, parsers, rules, your own categories and context as JSON (Settings → Backups, `npm run backup -- --config out.json`). Restoring it only adds what is missing.
+- A database written by a newer Pennyloom is refused with a clear message instead of being opened.
+
+Details in [docs/backup.md](docs/backup.md).
+
 ## How parsing works
 
 A parser has two halves, stored together:
@@ -128,6 +139,8 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
 | `npm run test:coverage` | the tests with a v8 coverage report; fails below the thresholds in `vitest.config.ts` (CI runs this) |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run backup` | snapshot the database into `$TXN_HOME/backups/` (`-- --config out.json` also writes the config JSON) |
+| `npm run restore -- <file>` | restore a snapshot (app stopped; `--force` to replace an existing database), or `-- --config in.json` to merge a config backup |
 
 Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step. The ordered migrations in `src/db/migrate.ts` are the single source of truth for the database shape; `src/db/schema.ts` mirrors them for Drizzle, and a test fails when the two drift apart. To change the schema, edit `schema.ts`, append a migration with the next `user_version`, and run `npm test`.
 

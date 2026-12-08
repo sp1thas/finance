@@ -1,10 +1,12 @@
 import { count, eq, sum } from "drizzle-orm";
 import { getDb } from "@/db";
 import { llmCalls, transactions } from "@/db/schema";
+import { BackupsCard } from "./backups-card";
 import { SettingsForm } from "./form";
 import { Card, CardBody, CardHeader, PageHeader, Stat } from "@/components/ui/primitives";
 import { listOpenRouterModels } from "@/lib/ai/client";
 import { getSettings } from "@/lib/settings";
+import { backupOverview } from "@/lib/server/backups";
 import { databasePath, dataHome } from "@/db";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,8 @@ export default async function SettingsPage() {
     .from(transactions)
     .where(eq(transactions.status, "approved"))
     .get()?.value;
+
+  const backups = backupOverview();
 
   return (
     <>
@@ -86,10 +90,13 @@ export default async function SettingsPage() {
             </dl>
             <p className="mt-3 text-[11px] leading-relaxed text-faint">
               Override with <code className="text-muted">TXN_HOME</code>. Statements are stored with the ledger so an
-              import can always be reproduced from its original file.
+              import can always be reproduced from its original file. Do not copy the database file by hand while the
+              app runs; use the backups below.
             </p>
           </CardBody>
         </Card>
+
+        <BackupsCard snapshots={backups.snapshots} intervalHours={backups.intervalHours} keep={backups.keep} />
 
         <Card>
           <CardHeader title="Safety defaults" />

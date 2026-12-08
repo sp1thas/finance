@@ -12,6 +12,8 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "db:studio": "drizzle-kit studio",
+    "backup": "tsx scripts/backup.ts backup",
+    "restore": "tsx scripts/backup.ts restore",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -44,6 +46,7 @@
     "fast-check": "^4.11.0",
     "postcss": "^8.5.0",
     "tailwindcss": "4.3.0",
+    "tsx": "^4.23.15",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   },
