@@ -131,6 +131,9 @@ function findHeaderRow(rows: string[][]): number {
   return bestRow;
 }
 
+/** The spec schema's upper bound for dataStartRow. */
+const MAX_DATA_START_ROW = 200;
+
 export type GuessResult = {
   spec: ParserSpec;
   header: string[];
@@ -176,7 +179,7 @@ export function guessSpec(csv: string): GuessResult {
   }
 
   if (!assigned.date) {
-    assigned.date = header[0] ?? "Date";
+    assigned.date = header[0] || "Date";
     notes.push("Date column guessed from position; check the preview.");
   }
   if (!assigned.amount && !assigned.debit && !assigned.credit) {
@@ -187,10 +190,11 @@ export function guessSpec(csv: string): GuessResult {
         .some((row) => /^[-+(]?[\d.,\s€]+\)?$/.test(row[index] ?? ""));
     });
     if (numericColumn >= 0) {
-      assigned.amount = header[numericColumn];
+      // An unnamed column cannot be referenced by a spec; fall back to a placeholder.
+      assigned.amount = header[numericColumn] || "Amount";
       taken.add(numericColumn);
     } else {
-      assigned.amount = header[header.length - 1] ?? "Amount";
+      assigned.amount = header[header.length - 1] || "Amount";
     }
     notes.push("Amount column guessed from position; check the preview.");
   }
@@ -207,8 +211,15 @@ export function guessSpec(csv: string): GuessResult {
     }
   }
 
+  if (!assigned.description && !assigned.counterparty) {
+    // Keep the guess valid: a placeholder the preview reports as a missing column, for the owner to fix.
+    assigned.description = "Description";
+    notes.push("No description column found; pick one before importing.");
+  }
+
   let dataStartRow = headerRow + 1;
   while (
+    dataStartRow < MAX_DATA_START_ROW &&
     dataStartRow < rows.length &&
     (rows[dataStartRow] ?? []).every((cell) => String(cell ?? "").trim() === "")
   ) {

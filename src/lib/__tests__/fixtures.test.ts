@@ -105,7 +105,7 @@ describe("synthetic bank fixtures", () => {
     expect(raw.includes(Buffer.from("Ημερομηνία", "utf8"))).toBe(false); // really not UTF-8 on disk
     const { converted, guess, parsed } = await parseFixture("greek-windows-1253");
     expect(converted.encoding).toBe("windows-1253");
-    expect(converted.csv).not.toContain("�");
+    expect(converted.csv).not.toContain("\uFFFD");
     expect(guess.spec).toMatchObject({
       delimiter: ";",
       dateFormat: "DD/MM/YYYY",

@@ -135,8 +135,9 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | --- | --- |
 | `npm run dev` | dev server |
 | `npm run build` / `npm start` | production build and server |
-| `npm test` | vitest: value parsing, spec guessing, spec application, dedup, duplicates, transfers, analytics, context, headers, ingest, synthetic bank fixtures |
+| `npm test` | vitest: parser, values, dedup, rules engine, import, every API route (including sign-in, session and same-origin behaviour), MCP auth, tools, resources and prompts, export, AI tasks against a mocked OpenRouter, transfers, analytics, context, ingest, synthetic bank fixtures. Tests never touch the network. |
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
+| `npm run test:coverage` | the tests with a v8 coverage report; fails below the thresholds in `vitest.config.ts` (CI runs this) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run backup` | snapshot the database into `$TXN_HOME/backups/` (`-- --config out.json` also writes the config JSON) |
 | `npm run restore -- <file>` | restore a snapshot (app stopped; `--force` to replace an existing database), or `-- --config in.json` to merge a config backup |

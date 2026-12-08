@@ -32,14 +32,15 @@ export function looksLikeSpreadsheet(
   return null;
 }
 
-function decodeText(buffer: Buffer): { text: string; encoding: string } {
-  const utf8 = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
-  if (!utf8.includes("\uFFFD")) return { text: utf8, encoding: "utf-8" };
+/**
+ * UTF-8 when the bytes are valid UTF-8 (a literal U+FFFD in the file is kept),
+ * otherwise Windows-1253, which Greek bank exports often use. Never throws.
+ */
+export function decodeText(buffer: Buffer): { text: string; encoding: string } {
   try {
-    // Greek bank exports are often Windows-1253.
-    return { text: new TextDecoder("windows-1253").decode(buffer), encoding: "windows-1253" };
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(buffer), encoding: "utf-8" };
   } catch {
-    return { text: utf8, encoding: "utf-8" };
+    return { text: new TextDecoder("windows-1253").decode(buffer), encoding: "windows-1253" };
   }
 }
 

@@ -39,7 +39,7 @@ function encodeWindows1253(text) {
   const table = new Map();
   for (let byte = 0; byte < 256; byte += 1) {
     const char = decoder.decode(Uint8Array.of(byte));
-    if (char !== "�" && !table.has(char)) table.set(char, byte);
+    if (char !== "\uFFFD" && !table.has(char)) table.set(char, byte);
   }
   return Buffer.from(
     Array.from(text, (char) => {
