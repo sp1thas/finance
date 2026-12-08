@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, ChevronUp, Loader2, Play, Save, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Download, Loader2, Play, Save, X } from "lucide-react";
 import { Badge, Button, Card, CardBody, EmptyState, Textarea } from "@/components/ui/primitives";
 import { ApiError, patchJson, postJson } from "@/lib/client";
 import { cn } from "@/lib/cn";
@@ -113,6 +113,7 @@ export function ParsersManager({ parsers }: { parsers: ParserRow[] }) {
                     {parser.status} v{parser.version}
                   </Badge>
                   {parser.model ? <Badge tone="info">{parser.model}</Badge> : null}
+                  {parser.headerSignature === "" ? <Badge tone="info">Imported</Badge> : null}
                 </div>
                 <p className="mt-0.5 truncate text-[11px] text-faint">
                   {parser.headerSignature.slice(0, 90)} · created {displayDate(parser.createdAt)}
@@ -173,6 +174,14 @@ export function ParsersManager({ parsers }: { parsers: ParserRow[] }) {
                   >
                     {showSpec === parser.id ? "Hide spec" : "Edit spec"}
                   </Button>
+                  <a
+                    href={`/api/parsers/${parser.id}/export`}
+                    download
+                    className="inline-flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-muted hover:bg-panel2 hover:text-ink"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export
+                  </a>
                 </div>
 
                 {showSpec === parser.id ? (
@@ -185,6 +194,12 @@ export function ParsersManager({ parsers }: { parsers: ParserRow[] }) {
                     spellCheck={false}
                   />
                 ) : null}
+
+                <p className="text-[11px] text-faint">
+                  Export writes the prompt and spec only. The sample header is left out, and values from your
+                  statements, IBANs, account numbers and your names are removed from the prompt. Read the file before
+                  you share it.
+                </p>
 
                 {!parser.testStatementId ? (
                   <p className="text-[11px] text-faint">No statement on file for this account yet.</p>
