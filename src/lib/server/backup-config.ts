@@ -102,8 +102,7 @@ export function restoreConfig(sqlite: Database.Database, input: unknown): Restor
 
   /** INSERT OR IGNORE with only the columns this database knows; names never come from the file. */
   const insert = (table: ConfigTable, row: Row): boolean => {
-    const known = columnsOf(sqlite, table);
-    const keys = Object.keys(row).filter((key) => known.has(key));
+    const keys = [...columnsOf(sqlite, table)].filter((column) => Object.hasOwn(row, column));
     if (keys.length === 0) return false;
     const sql = `INSERT OR IGNORE INTO ${table} (${keys.map((k) => `"${k}"`).join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`;
     return sqlite.prepare(sql).run(...keys.map((key) => row[key])).changes > 0;
