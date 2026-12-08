@@ -8,7 +8,7 @@ import { money, moneyRounded, displayDate, percent, plural } from "@/lib/format"
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
 import { onboardingStatus } from "@/lib/server/onboarding";
 import { loadUnreviewedClusters } from "@/lib/server/review";
-import { resolveApiKey } from "@/lib/settings";
+import { aiReady } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ export default function DashboardPage() {
 
   const clusters = loadUnreviewedClusters().slice(0, 6);
   const accountCount = db.select({ value: count() }).from(accounts).get()?.value ?? 0;
-  const hasKey = Boolean(resolveApiKey());
+  const hasKey = aiReady();
   const onboarding = onboardingStatus();
   const checklist =
     !onboarding.complete || onboarding.demoLoaded ? <OnboardingChecklist status={onboarding} /> : null;
@@ -99,8 +99,8 @@ export default function DashboardPage() {
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-warn/25 bg-warn-dim/50 px-4 py-3 text-[13px] text-warn">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            No OpenRouter key yet. Uploading, parsing, rules and manual categorisation all work. AI parser drafts and
-            auto-categorisation need a key in{" "}
+            No model access yet. Uploading, parsing, rules and manual categorisation all work. AI parser drafts and
+            auto-categorisation need a key, or a local OpenAI-compatible endpoint such as Ollama, in{" "}
             <Link href="/settings" className="underline underline-offset-2">
               Settings
             </Link>

@@ -33,6 +33,7 @@ beforeAll(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   delete process.env.OPENROUTER_API_KEY;
+  delete process.env.LLM_BASE_URL;
 });
 
 const db = () => dbModule.getDb();
@@ -74,8 +75,12 @@ describe("first run", () => {
     expect(overview.loadAccountsOverview()).toEqual([]);
   });
 
-  it("ticks the key step from the environment", () => {
+  it("ticks the model step for an OpenRouter key or a local endpoint", () => {
     process.env.OPENROUTER_API_KEY = "test-key";
+    expect(steps().ai).toBe(true);
+    delete process.env.OPENROUTER_API_KEY;
+    expect(steps().ai).toBe(false);
+    process.env.LLM_BASE_URL = "http://127.0.0.1:11434/v1";
     expect(steps().ai).toBe(true);
   });
 

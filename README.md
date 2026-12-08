@@ -24,7 +24,9 @@ Then open **Settings**, paste an OpenRouter key, and pick a model per task. Pars
 
 Default models are `openai/gpt-4o-mini` for all three tasks. Any OpenRouter model id works; the picker lists the live catalogue with prices.
 
-Every request carries OpenRouter app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
+**Local models.** OpenRouter is only the default. Any OpenAI-compatible server works, so Ollama (`http://localhost:11434/v1`) or LM Studio (`http://localhost:1234/v1`) keeps every request on your machine: set **Settings → Model endpoint → Base URL** (or `LLM_BASE_URL`). A local endpoint needs no key, and costs show as unknown. Only `http(s)` URLs without credentials are accepted. See [docs/llm-endpoints.md](docs/llm-endpoints.md).
+
+Every request to OpenRouter carries app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
 
 ## Where data lives
 
@@ -43,7 +45,7 @@ Details in [docs/backup.md](docs/backup.md).
 
 ## Demo data and first run
 
-From a clean database the Overview shows a **Getting started** checklist (create an account, set an API key, import your first statement) that ticks itself from what is actually in the ledger; demo data does not count towards it.
+From a clean database the Overview shows a **Getting started** checklist (create an account, set an API key or a local model endpoint, import your first statement) that ticks itself from what is actually in the ledger; demo data does not count towards it.
 
 **Load demo data** (on the Overview, on Accounts and on Import while there are no accounts) imports the synthetic statements in `fixtures/statements/` through the same upload and import code as a real file: guessed spec, approved parser per account, dedup, duplicate suspects. It needs no API key and makes no network call. The demo rows arrive pre-categorised as **suggestions** (source `demo`) for you to approve in Review, and the two internal transfers wait on the Transfers page; no rule is created. Demo accounts and statements carry a **Demo** badge (and `(demo)` in account labels).
 

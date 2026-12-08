@@ -118,7 +118,7 @@ describe("chatJson", () => {
   });
 });
 
-describe("listOpenRouterModels", () => {
+describe("listModels", () => {
   const catalogue = {
     data: [
       { id: "b/model", name: "Beta", context_length: 1000, pricing: { prompt: "0.000001", completion: "0.000002" } },
@@ -128,16 +128,16 @@ describe("listOpenRouterModels", () => {
 
   it("maps and sorts the catalogue, honouring the allowlist", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(catalogue))));
-    const models = await client.listOpenRouterModels();
+    const models = await client.listModels();
     expect(models.map((model) => model.name)).toEqual(["a/model", "Beta"]);
     expect(models[1]).toMatchObject({ contextLength: 1000, promptPrice: 0.000001, completionPrice: 0.000002 });
     process.env.OPENROUTER_MODEL_ALLOWLIST = "b/model";
-    expect((await client.listOpenRouterModels()).map((model) => model.id)).toEqual(["b/model"]);
+    expect((await client.listModels()).map((model) => model.id)).toEqual(["b/model"]);
   });
 
   it("throws on an HTTP error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 503 })));
-    await expect(client.listOpenRouterModels()).rejects.toThrow(/503/);
+    await expect(client.listModels()).rejects.toThrow(/503/);
   });
 });
 

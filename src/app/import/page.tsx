@@ -2,7 +2,7 @@ import { ImportWizard } from "./wizard";
 import { DemoControls } from "@/components/demo-controls";
 import { Card, CardBody, PageHeader } from "@/components/ui/primitives";
 import { loadAccounts } from "@/lib/server/categories";
-import { resolveApiKey } from "@/lib/settings";
+import { aiReady } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ export default function ImportPage() {
           </CardBody>
         </Card>
       ) : null}
-      <ImportWizard accounts={accounts} hasKey={Boolean(resolveApiKey())} />
+      <ImportWizard accounts={accounts} hasKey={aiReady()} />
     </>
   );
 }

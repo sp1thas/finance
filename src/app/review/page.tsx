@@ -6,7 +6,7 @@ import { PageHeader, ButtonLink } from "@/components/ui/primitives";
 import { accountLabel, loadAccounts, terminalCategories } from "@/lib/server/categories";
 import { decodeReviewCursor, encodeReviewCursor, loadReviewPage } from "@/lib/server/transactions";
 import { loadUnreviewedClusters } from "@/lib/server/review";
-import { getSettings, resolveApiKey } from "@/lib/settings";
+import { getSettings, aiReady } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +88,7 @@ export default async function ReviewPage({
         accountId={accountId}
         nextHref={nextHref}
         previousHref={previousHref}
-        hasKey={Boolean(resolveApiKey())}
+        hasKey={aiReady()}
       />
     </>
   );

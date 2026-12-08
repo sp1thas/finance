@@ -1,7 +1,7 @@
 import { and, count, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, statements } from "@/db/schema";
-import { resolveApiKey } from "@/lib/settings";
+import { aiReady } from "@/lib/settings";
 
 export type OnboardingStep = { id: "account" | "ai" | "import"; label: string; done: boolean; href: string; hint: string };
 
@@ -42,10 +42,10 @@ export function onboardingStatus(): OnboardingStatus {
     },
     {
       id: "ai",
-      label: "Set an API key",
-      done: Boolean(resolveApiKey()),
+      label: "Set an API key or a local endpoint",
+      done: aiReady(),
       href: "/settings",
-      hint: "Optional: parsing, rules and manual categorisation work without one; AI drafts and suggestions need it.",
+      hint: "Optional: parsing, rules and manual categorisation work without a model; AI drafts and suggestions need an OpenRouter key or an OpenAI-compatible endpoint (Ollama, LM Studio).",
     },
     {
       id: "import",

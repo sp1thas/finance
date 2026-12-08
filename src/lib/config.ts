@@ -30,6 +30,11 @@ export const TASK_LABELS: Record<ModelTask, { title: string; description: string
 export type Settings = {
   models: Record<ModelTask, string>;
   apiKey: string;
+  /**
+   * OpenAI-compatible base URL, e.g. http://localhost:11434/v1. Empty means the
+   * default (LLM_BASE_URL from the environment, else OpenRouter).
+   */
+  baseUrl: string;
   /** Sent to OpenRouter as X-OpenRouter-Title for app attribution. */
   appName: string;
   autoAccept: boolean;
@@ -40,6 +45,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   models: DEFAULT_MODELS,
   apiKey: "",
+  baseUrl: "",
   appName: "Pennyloom",
   autoAccept: false,
   autoAcceptThreshold: 0.9,

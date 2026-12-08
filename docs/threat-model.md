@@ -42,7 +42,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 
 1. **Browser to app.** Password sign-in, signed `HttpOnly`/`SameSite=Strict` cookie, same-origin check on every state-changing request, login throttling.
 2. **Upload to parser.** Files are untrusted. The size cap is enforced while the body streams, `.xlsx` archives are inflated under a hard cap before parsing, sheet/row/cell counts are limited and macro files are refused.
-3. **App to model.** Only the following leave the machine, to OpenRouter and the model you configured:
+3. **App to model.** Only the following leave the app, to the configured endpoint (OpenRouter and the model you picked by default, or a server of your choice such as a local Ollama, see [llm-endpoints.md](llm-endpoints.md)). The endpoint URL must be plain `http(s)` without credentials; loopback and LAN hosts are allowed because the owner configures it behind the sign-in, requests never follow redirects, and moving the endpoint to another server clears the stored key:
    - *categorise:* for each transaction in a batch the date, absolute amount, currency, description and counterparty; the list of allowed category paths; up to 25 of your approved rules; optional guidance text;
    - *rules:* the rule sentence you typed or an example set of descriptions, counterparties, vendors and amounts, the category list and your account labels;
    - *parser:* the header and up to 25 sample rows (cells cut at 120 characters) of a statement, the account's bank name, person, type and currency, and your notes.
