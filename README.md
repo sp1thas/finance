@@ -163,6 +163,10 @@ Once a rule prompt is drafted, **Improve prompt** rewrites it against the projec
 
 Aggregation is a pure function in `src/lib/analytics/aggregate.ts`, covered by unit tests (bucketing across ISO week and year boundaries, gap filling, depth rollups, previous-period comparison). The page reads the filter state from the URL, so any view is linkable.
 
+## Greek 30% e-spending
+
+`/e-spending` estimates each person's progress toward the Greek requirement to spend 30% of real income electronically (at most €20,000 of spending), the shortfall, the 22% extra tax on it, and when it is due ("€X short, N weeks left"). Income comes from Context, spending from categorised card and e-banking outflows. Internal transfers, cash, taxes, loans, rent and vehicle purchases are left out, and outpatient health services count twice. Every row shows why it counted, and you can count or leave out any of them. It is an estimate, not tax advice. The parameters are kept per tax year, with sources, in `src/lib/tax/gr-espending-params.ts`. See [docs/greek-e-spending.md](docs/greek-e-spending.md).
+
 ## Categories
 
 COICOP 2018 under `Expenses`: division, group, class, then an optional leaf. The first three levels are fixed. New categories can only be added as leaves, from the Categories screen, and are immediately available to rules, the categoriser and the export. Division **00 (Non-Consumption)** holds interest credited, direct taxes and transfers; `Expenses:Excluded` holds cash, loan principal and donations. Neither division counts as consumption.

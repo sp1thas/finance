@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Greek 30% e-spending tracker (`/e-spending`, `GET`/`PATCH /api/espending`). For each person it estimates the year to date against the requirement of ΚΦΕ άρθρο 15 παρ. 6:
+  - The requirement is 30% of income, at most €20,000 of spending. Income comes from Context, or from a taxable income set on the tracker.
+  - It shows the shortfall, the 22% extra tax on it, an alert such as "€X short, N weeks left", and the amount needed per week.
+  - Outpatient medical, dental and paramedical services count twice for tax years 2022 to 2027.
+  - Internal transfers, cash, taxes, loans, rent and vehicle purchases are excluded.
+  - Each row says why it counted. The owner can count or leave out any row and mark a person exempt; these choices are stored in settings, with no schema change.
+  - The parameters are kept per tax year, dated and sourced, in `src/lib/tax/gr-espending-params.ts`. Uncertain points are flagged in the UI and in [docs/greek-e-spending.md](docs/greek-e-spending.md). It is an estimate, not tax advice.
 - Raspberry Pi 5 guide ([docs/raspberry-pi.md](docs/raspberry-pi.md)): Docker and native installs on a Pi 5 with NVMe, Node version, memory, a systemd unit, and caveats (SD-card wear, WAL on network filesystems, swap, building better-sqlite3). An `arm64` workflow on a native arm64 runner builds better-sqlite3 from source, runs the test suite, and times real imports of the synthetic fixtures plus a generated 5,000-row statement (`scripts/import-benchmark.ts`) against `npm start` and inside the arm64 image. A run on physical Pi hardware is still to be confirmed.
 - Docker: a multi-stage `Dockerfile` (Node 24 slim pinned by digest, better-sqlite3 compiled from source in the build stage, Next standalone output) that runs as a non-root user on a read-only root filesystem, with a `HEALTHCHECK` and a `/data` volume for `TXN_HOME`; `docker-compose.yml` publishing on `127.0.0.1` only with `read_only`, tmpfs, `cap_drop: [ALL]` and `no-new-privileges`; `.dockerignore`. A Docker workflow builds amd64 and arm64 on native runners for every PR and smoke-tests each image read-only (`scripts/docker-smoke.sh`); signed `v*` tags push the multi-arch image to `ghcr.io/sp1thas/pennyloom`. Dependabot bumps the base image. AGENTS.md no longer forbids Docker.
 - `GET /api/health`: unauthenticated liveness check for containers that answers only `{"ok":true}` (503 `{"ok":false}` when the database cannot be opened).
