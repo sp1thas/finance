@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Sign-in: first-run password setup (scrypt hash), signed `HttpOnly`/`SameSite=Strict` session cookie, same-origin (CSRF) checks on every state-changing route, login throttling, sign-out, and `PENNYLOOM_PASSWORD` for headless installs. The MCP endpoint keeps its own bearer token.
 
 ### Security
+- Rule regexes are guarded against ReDoS: patterns over 200 characters, with nested or repeated unbounded groups, quantified alternation or backreferences are rejected with a clear validation error, and a regex only sees the first 1,000 characters of text. A stored rule that already holds an unsafe pattern simply stops matching.
 - Unexpected server errors return a generic message with an error id (`Something went wrong (error id …)`); the full error is logged server-side under that id, so no stack, path or SQL text reaches the browser. Expected problems (validation, unsupported file type) keep their readable messages.
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
 

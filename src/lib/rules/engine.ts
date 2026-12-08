@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkRegex, safeRegexTest } from "./regex-guard";
 
 export const ruleConditionSchema = z.object({
   field: z.enum(["description", "counterparty", "vendor", "account", "amount", "direction"]),
@@ -14,6 +15,13 @@ export const ruleMatcherSchema = z
   })
   .refine((matcher) => matcher.all.length + matcher.any.length > 0, {
     message: "A matcher needs at least one condition",
+  })
+  .superRefine((matcher, ctx) => {
+    for (const condition of [...matcher.all, ...matcher.any]) {
+      if (condition.op !== "regex") continue;
+      const check = checkRegex(String(condition.value));
+      if (!check.ok) ctx.addIssue({ code: "custom", message: `Rejected regex: ${check.reason}` });
+    }
   });
 
 export type RuleCondition = z.infer<typeof ruleConditionSchema>;
@@ -85,11 +93,7 @@ export function conditionMatches(condition: RuleCondition, target: RuleTarget): 
     case "starts_with":
       return text.startsWith(value);
     case "regex":
-      try {
-        return new RegExp(raw, "i").test(textOf(target, field));
-      } catch {
-        return false;
-      }
+      return safeRegexTest(raw, textOf(target, field));
     default:
       return false;
   }
