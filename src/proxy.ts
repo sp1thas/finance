@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SchemaTooNewError } from "@/db/backup";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 import { isConfigured, seedPasswordFromEnv, sessionSecret } from "@/lib/auth/store";
@@ -14,6 +15,16 @@ function deny(request: NextRequest, status: number, message: string) {
 }
 
 export async function proxy(request: NextRequest) {
+  try {
+    return await guard(request);
+  } catch (error) {
+    // A database from a newer Pennyloom is refused on open; say so instead of a generic 500.
+    if (error instanceof SchemaTooNewError) return deny(request, error.status, error.message);
+    throw error;
+  }
+}
+
+async function guard(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === MCP_ENDPOINT) return NextResponse.next();
 
