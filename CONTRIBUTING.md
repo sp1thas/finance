@@ -4,7 +4,7 @@ Thanks for helping. Please read this page and [CODE_OF_CONDUCT.md](CODE_OF_CONDU
 
 ## Set up
 
-Requirements: Node 20 or newer and a C++ toolchain (`better-sqlite3` builds a native module).
+Requirements: Node 22 or newer and a C++ toolchain (`better-sqlite3` builds a native module).
 
 ```bash
 npm install
