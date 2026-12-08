@@ -10,6 +10,8 @@ import {
   FileText,
   Loader2,
   Sparkles,
+  Trash2,
+  Undo2,
   UploadCloud,
 } from "lucide-react";
 import {
@@ -24,10 +26,11 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
-import { ApiError, postForm, postJson } from "@/lib/client";
+import { ApiError, deleteJson, postForm, postJson } from "@/lib/client";
 import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
 import { money, displayDate, plural } from "@/lib/format";
+import { CSV_ENCODINGS, CSV_ENCODING_LABELS, type CsvEncoding } from "@/lib/ingest/encodings";
 import { describeSpec, delimiterLabel } from "@/lib/parser/describe";
 
 type AccountOption = { id: string; org: string; person: string; type: string; currency: string; isDemo?: boolean };
@@ -54,6 +57,8 @@ type Analysis = {
   filename: string;
   source?: "csv" | "xlsx";
   sheetName?: string | null;
+  sheets?: string[];
+  encoding?: string | null;
   header: string[];
   signature: string;
   guess: {
@@ -81,6 +86,8 @@ type ImportResult = {
 
 type Step = "context" | "parser" | "done";
 
+type SourceOptions = { sheet?: string; encoding?: CsvEncoding };
+
 export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; hasKey: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("context");
@@ -103,6 +110,8 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
   const [specError, setSpecError] = useState<string | null>(null);
   const [showSpec, setShowSpec] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [encoding, setEncoding] = useState<CsvEncoding>("auto");
+  const [confirmUndo, setConfirmUndo] = useState(false);
 
   const [busy, setBusy] = useState<string | null>(null);
   const preflight = useAiPreflight();
@@ -123,7 +132,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
     return response;
   }, []);
 
-  const analyze = useCallback(async () => {
+  const analyze = useCallback(async (options: SourceOptions = {}) => {
     if (!file) {
       setError("Choose a CSV file first");
       return;
@@ -149,6 +158,10 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       const form = new FormData();
       form.append("file", file);
       form.append("accountId", targetAccount);
+      if (options.sheet) form.append("sheet", options.sheet);
+      form.append("encoding", options.encoding ?? "auto");
+      // Re-reading with another sheet or encoding replaces the upload that was not imported.
+      if (analysis) form.append("replaceStatementId", analysis.statementId);
       const response = await postForm<Analysis>("/api/statements", form);
       setAnalysis(response);
 
@@ -166,7 +179,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
     } finally {
       setBusy(null);
     }
-  }, [accountId, creatingAccount, file, org, person, type, currency, runPreview]);
+  }, [accountId, analysis, creatingAccount, file, org, person, type, currency, runPreview]);
 
   const refine = useCallback(async () => {
     if (!analysis) return;
@@ -226,8 +239,29 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
     }
   }, [analysis, prompt, specText, router]);
 
+  const undoImport = useCallback(async () => {
+    if (!analysis) return;
+    setBusy("undo");
+    setError(null);
+    try {
+      await deleteJson(`/api/statements/${analysis.statementId}`);
+      setConfirmUndo(false);
+      setStep("context");
+      setAnalysis(null);
+      setResult(null);
+      setPreview(null);
+      router.refresh();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Could not undo the import");
+    } finally {
+      setBusy(null);
+    }
+  }, [analysis, router]);
+
   const reset = () => {
     setStep("context");
+    setEncoding("auto");
+    setConfirmUndo(false);
     setFile(null);
     setAnalysis(null);
     setPrompt("");
@@ -348,7 +382,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
           <Card>
             <CardHeader
               title="The statement"
-              description="CSV or XLSX. A spreadsheet uses its first non-empty sheet. The file is converted to CSV and stored with the ledger, so every import is reproducible."
+              description="CSV or XLSX. A spreadsheet starts on its first non-empty sheet and you can pick another after analysing. The file is converted to CSV and stored with the ledger, so every import is reproducible."
             />
             <CardBody className="space-y-4">
               <div
@@ -394,7 +428,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 Dedup runs on a stable id per row, so re-importing an overlapping statement adds only what is new.
               </div>
 
-              <Button variant="primary" onClick={analyze} disabled={busy !== null || !file} className="w-full">
+              <Button variant="primary" onClick={() => analyze({ encoding })} disabled={busy !== null || !file} className="w-full">
                 {busy === "analyze" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
                 Analyze file
               </Button>
@@ -412,6 +446,53 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 This exact file was uploaded before
                 {analysis.alreadyImported ? ", and its rows are already in the ledger." : ", but it was not imported."}
               </span>
+            </div>
+          ) : null}
+
+          {analysis.source === "csv" || (analysis.sheets?.length ?? 0) > 1 ? (
+            <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-panel px-4 py-3">
+              {analysis.source === "xlsx" ? (
+                <Field label="Sheet" hint="Only this sheet is read; the rest of the workbook is ignored." className="min-w-56">
+                  <Select
+                    value={analysis.sheetName ?? ""}
+                    disabled={busy !== null}
+                    onChange={(event) => analyze({ sheet: event.target.value })}
+                  >
+                    {(analysis.sheets ?? []).map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field
+                  label="Encoding"
+                  hint={
+                    encoding === "auto" && analysis.encoding
+                      ? `Detected ${analysis.encoding}. Pick another if letters look wrong in the preview.`
+                      : "Pick another if letters look wrong in the preview."
+                  }
+                  className="min-w-56"
+                >
+                  <Select
+                    value={encoding}
+                    disabled={busy !== null}
+                    onChange={(event) => {
+                      const next = event.target.value as CsvEncoding;
+                      setEncoding(next);
+                      void analyze({ encoding: next });
+                    }}
+                  >
+                    {CSV_ENCODINGS.map((value) => (
+                      <option key={value} value={value}>
+                        {CSV_ENCODING_LABELS[value]}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {busy === "analyze" ? <Loader2 className="mb-2 h-4 w-4 animate-spin text-faint" /> : null}
             </div>
           ) : null}
 
@@ -643,6 +724,25 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
               <Button variant="ghost" onClick={reset}>
                 Import another
               </Button>
+              {confirmUndo ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="text-[12px] text-muted">
+                    Delete this statement and its {plural(result.report.added, "transaction")}?
+                  </span>
+                  <Button variant="danger" size="sm" onClick={undoImport} disabled={busy !== null}>
+                    {busy === "undo" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    Yes, undo
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setConfirmUndo(false)} disabled={busy !== null}>
+                    Cancel
+                  </Button>
+                </span>
+              ) : (
+                <Button variant="ghost" onClick={() => setConfirmUndo(true)}>
+                  <Undo2 className="h-4 w-4" />
+                  Undo import
+                </Button>
+              )}
             </div>
           </CardBody>
         </Card>

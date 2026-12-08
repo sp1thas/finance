@@ -62,7 +62,9 @@ A parser has two halves, stored together:
 
 Imports apply the spec deterministically, so they are free and reproducible. If a spec fails on a file (missing column, unparseable dates above a threshold), the import is blocked and the wizard offers to repair or regenerate. A new file with a changed header signature gets a new parser version; the previous one is archived.
 
-Spreadsheets are read with `exceljs` in `src/lib/ingest/file-to-csv.ts`: the first non-empty sheet becomes CSV, real Excel dates become ISO dates, and legacy `.xls` is refused with a clear message. From there a spreadsheet and a CSV are the same file.
+Spreadsheets are read with `exceljs` in `src/lib/ingest/file-to-csv.ts`: the first non-empty sheet becomes CSV unless you pick another in the import wizard's **Sheet** picker (the workbook limits still apply), real Excel dates become ISO dates, and legacy `.xls` is refused with a clear message. From there a spreadsheet and a CSV are the same file.
+
+CSV text is decoded as UTF-8 when it is valid UTF-8 and as windows-1253 otherwise. If letters look wrong in the preview, the **Encoding** picker re-reads the file as UTF-8, windows-1253, ISO-8859-7 or windows-1252. The chosen sheet or encoding is what gets stored and imported, and the earlier upload that was not imported is replaced.
 
 `src/lib/parser/guess.ts` is the bootstrap: it detects the delimiter, header, columns (Greek and English headers), date format and decimal convention without a model. The LLM refines that guess rather than starting from nothing.
 
@@ -72,6 +74,10 @@ Spreadsheets are read with `exceljs` in `src/lib/ingest/file-to-csv.ts`: the fir
 - `similarityKey = account | date | amount` — used to flag suspects, never to drop rows.
 - `statements.file_hash` refuses the same file twice.
 - Exports carry both `id` and `fingerprint`, so merging two exports is a union keyed on `id`.
+
+## Undoing an import
+
+Deleting a statement (Accounts → **Delete**, or **Undo import** right after importing; both ask first, through `DELETE /api/statements/:id` behind the sign-in) removes its transactions and everything derived from them: decisions, categories and approvals on those rows, and every transfer pair they are a leg of. The other leg of a confirmed transfer goes back to uncategorised so it can be paired again. Dedup is then re-evaluated for the account: the remaining statements are re-applied with their parsers, so rows that had been skipped as duplicates of the deleted ones come back under their own statement (rows you deleted on purpose stay deleted). Suspects, transfer suggestions and analytics are derived from the ledger and follow. The rows are not tombstoned, so the same file can be uploaded again.
 
 ## Transfers
 
