@@ -17,6 +17,7 @@ import {
 import { CategoryPicker, type CategoryOption } from "@/components/category-picker";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Textarea } from "@/components/ui/primitives";
 import { ApiError, deleteJson, getJson, patchJson, postJson } from "@/lib/client";
+import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
 import { displayDate } from "@/lib/format";
 import type { RuleFinding } from "@/lib/rules/duplicates";
@@ -57,6 +58,7 @@ export function RulesManager({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const preflight = useAiPreflight();
   const [toast, setToast] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [tests, setTests] = useState<Record<string, Draft["test"]>>({});
@@ -236,6 +238,7 @@ export function RulesManager({
 
   return (
     <div className="space-y-6">
+      {preflight.panel}
       {toast ? (
         <div className="rounded-lg border border-accent/25 bg-accent-dim/50 px-4 py-2 text-[12px] text-accent">{toast}</div>
       ) : null}
@@ -264,14 +267,33 @@ export function RulesManager({
               placeholder="Let the model pick the category"
               className="min-w-[280px] flex-1"
             />
-            <Button onClick={compile} disabled={busy !== null || !hasKey || instruction.trim().length < 5}>
+            <Button
+              onClick={() =>
+                void preflight.ask({
+                  url: "/api/rules/compile",
+                  body: { instruction, categoryPath: categoryOverride ?? undefined },
+                  label: "Compile with AI",
+                  onRun: () => void compile(),
+                  onError: setError,
+                })
+              }
+              disabled={busy !== null || !hasKey || preflight.checking || instruction.trim().length < 5}
+            >
               {busy === "compile" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               Compile with AI
             </Button>
             <Button
               variant="secondary"
-              onClick={improve}
-              disabled={busy !== null || !hasKey || instruction.trim().length < 5}
+              onClick={() =>
+                void preflight.ask({
+                  url: "/api/rules/improve",
+                  body: { prompt: instruction, categoryPath: categoryOverride ?? undefined },
+                  label: "Improve prompt",
+                  onRun: () => void improve(),
+                  onError: setError,
+                })
+              }
+              disabled={busy !== null || !hasKey || preflight.checking || instruction.trim().length < 5}
               title="Rewrite the prompt using this ledger's taxonomy, accounts and existing rules"
             >
               {busy === "improve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}

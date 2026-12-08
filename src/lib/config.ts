@@ -40,6 +40,8 @@ export type Settings = {
   autoAccept: boolean;
   autoAcceptThreshold: number;
   reviewBatchSize: number;
+  /** Monthly (UTC calendar month) cap on known model spend in USD; null means no cap. */
+  monthlySpendCapUsd: number | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,4 +52,5 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAccept: false,
   autoAcceptThreshold: 0.9,
   reviewBatchSize: 40,
+  monthlySpendCapUsd: null,
 };

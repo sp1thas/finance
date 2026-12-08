@@ -27,6 +27,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { ApiError, deleteJson, postForm, postJson } from "@/lib/client";
+import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
 import { money, displayDate, plural } from "@/lib/format";
 import { CSV_ENCODINGS, CSV_ENCODING_LABELS, type CsvEncoding } from "@/lib/ingest/encodings";
@@ -113,6 +114,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
   const [confirmUndo, setConfirmUndo] = useState(false);
 
   const [busy, setBusy] = useState<string | null>(null);
+  const preflight = useAiPreflight();
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -277,6 +279,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
   return (
     <div className="space-y-6">
+      {preflight.panel}
       <ol className="flex flex-wrap items-center gap-2 text-[12px] text-faint">
         {(["context", "parser", "done"] as Step[]).map((item, index) => {
           const active = item === step;
@@ -515,7 +518,19 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                   className="min-h-36 font-mono text-[12px] leading-relaxed"
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="secondary" onClick={refine} disabled={busy !== null || !hasKey}>
+                  <Button size="sm" variant="secondary" onClick={() =>
+                      analysis
+                        ? void preflight.ask({
+                            url: "/api/parsers/generate",
+                            body: { statementId: analysis.statementId, notes },
+                            label: "Write the parser",
+                            onRun: () => void refine(),
+                            onError: setError,
+                          })
+                        : undefined
+                    }
+                    disabled={busy !== null || !hasKey || preflight.checking}
+                  >
                     {busy === "refine" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                     Refine with AI
                   </Button>

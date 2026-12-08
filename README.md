@@ -26,6 +26,8 @@ Default models are `openai/gpt-4o-mini` for all three tasks. Any OpenRouter mode
 
 **Local models.** OpenRouter is only the default. Any OpenAI-compatible server works, so Ollama (`http://localhost:11434/v1`) or LM Studio (`http://localhost:1234/v1`) keeps every request on your machine: set **Settings → Model endpoint → Base URL** (or `LLM_BASE_URL`). A local endpoint needs no key, and costs show as unknown. Only `http(s)` URLs without credentials are accepted. See [docs/llm-endpoints.md](docs/llm-endpoints.md).
 
+**Cost before every call.** Each AI button first shows the estimated tokens and cost of the exact request (tokens only when the model's pricing is unknown) and waits for you to confirm. Settings shows per-task usage and cost totals from the call log, and an optional **monthly spend cap** refuses further calls with a clear message once reached; it counts known costs only, so local endpoints are never blocked. Details in [docs/llm-endpoints.md](docs/llm-endpoints.md#cost-estimates-usage-and-the-monthly-cap).
+
 Every request to OpenRouter carries app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
 
 ## Where data lives

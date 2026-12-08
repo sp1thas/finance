@@ -2,7 +2,8 @@ import { eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { accounts, parsers, statements } from "@/db/schema";
-import { generateParserDraft } from "@/lib/ai/tasks";
+import { generateParserDraft, parserDraftRequest, type ParserDraftInput } from "@/lib/ai/tasks";
+import { preflight } from "@/lib/ai/preflight";
 import { ulid } from "@/lib/ids";
 import { applyParserSpec } from "@/lib/parser/apply";
 import { guessSpec, sampleForPrompt } from "@/lib/parser/guess";
@@ -13,6 +14,7 @@ const bodySchema = z.object({
   statementId: z.string().min(1),
   notes: z.string().max(2000).default(""),
   model: z.string().optional(),
+  dryRun: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -29,7 +31,7 @@ export async function POST(request: Request) {
     const guess = guessSpec(statement.raw);
     const sample = sampleForPrompt(statement.raw, 25);
 
-    const { draft, model } = await generateParserDraft({
+    const input: ParserDraftInput = {
       account: {
         org: account.org,
         person: account.person,
@@ -42,7 +44,10 @@ export async function POST(request: Request) {
       userNotes: body.notes,
       heuristic: guess.spec,
       model: body.model,
-    });
+    };
+    if (body.dryRun) return json({ dryRun: true, preflight: await preflight([parserDraftRequest(input)]) });
+
+    const { draft, model } = await generateParserDraft(input);
 
     const spec = parserSpecSchema.parse(draft.spec);
     const signature = headerSignature(sample.header);

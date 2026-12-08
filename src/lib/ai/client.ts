@@ -5,7 +5,10 @@ import { ulid } from "@/lib/ids";
 import { getSettings, modelFor, resolveApiKey, resolveBaseUrl } from "@/lib/settings";
 import { endpointLabel, isOpenRouter } from "./endpoint";
 import { openRouterHeaders } from "./headers";
-import type { ModelTask } from "@/lib/config";
+import { checkBudget } from "./budget";
+import { estimatePrepared } from "./estimate";
+import { cachedPricing, costFromUsage, rememberCatalogue } from "./pricing";
+import type { ModelTask, Settings } from "@/lib/config";
 
 /** Headers for a request to the configured endpoint. */
 function requestHeaders(baseUrl: string, apiKey: string, appName: string): Record<string, string> {
@@ -36,7 +39,7 @@ export type ModelInfo = {
   completionPrice: number | null;
 };
 
-type ChatJsonArgs<T> = {
+export type ChatJsonArgs<T> = {
   task: ModelTask;
   model?: string;
   system: string;
@@ -45,6 +48,26 @@ type ChatJsonArgs<T> = {
   temperature?: number;
   maxTokens?: number;
   maxAttempts?: number;
+};
+
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+/** The JSON body of a chat completions request, exactly as it is sent. */
+export type ChatRequestBody = {
+  model: string;
+  messages: ChatMessage[];
+  temperature: number;
+  max_tokens: number;
+  response_format?: { type: "json_object" };
+  usage?: { include: true };
+};
+
+/** The first attempt of a call: where it goes and the exact body. */
+export type PreparedChat = {
+  task: ModelTask;
+  url: string;
+  endpoint: string;
+  body: ChatRequestBody;
 };
 
 export type ChatJsonResult<T> = {
@@ -108,6 +131,37 @@ function rejectsResponseFormat(status: number, detail: string): boolean {
 }
 
 /**
+ * Builds the request for a call without sending it. chatJson sends exactly
+ * this body on its first attempt, so estimates (and previews) computed from
+ * it describe the real request.
+ */
+export function prepareChat<T>(args: ChatJsonArgs<T>, settings: Settings = getSettings()): PreparedChat {
+  const baseUrl = resolveBaseUrl(settings);
+  const openRouter = isOpenRouter(baseUrl);
+  const schema = z.toJSONSchema(args.schema, { io: "output", unrepresentable: "any" });
+  return {
+    task: args.task,
+    url: `${baseUrl}/chat/completions`,
+    endpoint: endpointLabel(baseUrl),
+    body: {
+      model: args.model ?? settings.models[args.task] ?? modelFor(args.task),
+      messages: [
+        {
+          role: "system",
+          content: `${args.system}\n\nReply with one JSON object only: no prose, no markdown fences. It must validate against this JSON Schema:\n${JSON.stringify(schema)}`,
+        },
+        { role: "user", content: args.user },
+      ],
+      temperature: args.temperature ?? 0.1,
+      max_tokens: args.maxTokens ?? 2000,
+      response_format: { type: "json_object" },
+      // OpenRouter-only extension; other servers do not need to see it.
+      ...(openRouter ? { usage: { include: true as const } } : {}),
+    },
+  };
+}
+
+/**
  * One JSON-structured completion against the configured OpenAI-compatible
  * endpoint (OpenRouter by default), validated by zod, with one repair round
  * trip when the model drifts. `json_object` mode is used instead of strict
@@ -124,37 +178,28 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
   if (!apiKey && openRouter) {
     throw new AiError("No OpenRouter API key. Add one in Settings or set OPENROUTER_API_KEY.", 412);
   }
-  const endpoint = `${baseUrl}/chat/completions`;
+  const prepared = prepareChat(args, settings);
+  const { url: endpoint } = prepared;
   let useResponseFormat = true;
-  const model = args.model ?? modelFor(args.task);
+  const model = prepared.body.model;
   const maxAttempts = args.maxAttempts ?? 2;
-  const schema = z.toJSONSchema(args.schema, { io: "output", unrepresentable: "any" });
-
-  const messages: { role: "system" | "user" | "assistant"; content: string }[] = [
-    {
-      role: "system",
-      content: `${args.system}\n\nReply with one JSON object only: no prose, no markdown fences. It must validate against this JSON Schema:\n${JSON.stringify(schema)}`,
-    },
-    { role: "user", content: args.user },
-  ];
+  const pricing = cachedPricing(model, baseUrl);
+  const messages: ChatMessage[] = [...prepared.body.messages];
 
   let lastError = "";
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const { response_format: responseFormat, ...rest } = prepared.body;
+    const body: ChatRequestBody = { ...rest, messages, ...(useResponseFormat ? { response_format: responseFormat } : {}) };
+    // The monthly cap is checked before every request, retries included.
+    const budget = checkBudget(estimatePrepared(body, pricing).costUsd);
+    if (budget.blocked) throw new AiError(budget.message, 402);
     const started = Date.now();
     let response: Response;
     try {
       response = await fetch(endpoint, {
         method: "POST",
         headers: requestHeaders(baseUrl, apiKey, settings.appName),
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: args.temperature ?? 0.1,
-          max_tokens: args.maxTokens ?? 2000,
-          ...(useResponseFormat ? { response_format: { type: "json_object" } } : {}),
-          // OpenRouter-only extension; other servers do not need to see it.
-          ...(openRouter ? { usage: { include: true } } : {}),
-        }),
+        body: JSON.stringify(body),
         // An API endpoint has no business redirecting; never replay the key elsewhere.
         redirect: "error",
         signal: AbortSignal.timeout(120_000),
@@ -165,11 +210,11 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
       throw new AiError(`Could not reach ${label}: ${message}`);
     }
 
-    const body = await response.text();
+    const text = await response.text();
     if (!response.ok) {
-      let detail = body.slice(0, 400);
+      let detail = text.slice(0, 400);
       try {
-        const parsed = JSON.parse(body) as { error?: { message?: string } };
+        const parsed = JSON.parse(text) as { error?: { message?: string } };
         detail = parsed.error?.message ?? detail;
       } catch {
         // keep the raw slice
@@ -195,7 +240,7 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
       model?: string;
     };
     try {
-      payload = JSON.parse(body);
+      payload = JSON.parse(text);
     } catch {
       throw new AiError(`${label} returned a non-JSON response`);
     }
@@ -204,8 +249,12 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
     const usage = {
       promptTokens: payload.usage?.prompt_tokens,
       completionTokens: payload.usage?.completion_tokens,
-      // Only OpenRouter reports a cost; elsewhere it is unknown and stored as null.
-      costUsd: typeof payload.usage?.cost === "number" ? payload.usage.cost : undefined,
+      // OpenRouter reports the cost; otherwise it is priced from the catalogue when
+      // the model's pricing is known, and left unknown (null in llm_calls) when not.
+      costUsd:
+        typeof payload.usage?.cost === "number"
+          ? payload.usage.cost
+          : (costFromUsage(pricing, payload.usage?.prompt_tokens, payload.usage?.completion_tokens) ?? undefined),
     };
 
     try {
@@ -279,7 +328,7 @@ export async function listModels(): Promise<ModelInfo[]> {
     .map((value) => value.trim())
     .filter(Boolean);
 
-  return (Array.isArray(payload.data) ? payload.data : [])
+  const models = (Array.isArray(payload.data) ? payload.data : [])
     .filter((model) => typeof model?.id === "string")
     .filter((model) => (allowlist.length === 0 ? true : allowlist.includes(model.id)))
     .map((model) => ({
@@ -290,4 +339,6 @@ export async function listModels(): Promise<ModelInfo[]> {
       completionPrice: parsePrice(model.pricing?.completion),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+  rememberCatalogue(baseUrl, models);
+  return models;
 }
