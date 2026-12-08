@@ -45,11 +45,20 @@ type ChatBody = { model: string; messages: { role: string; content: string }[] }
  * No test ever reaches the network: any other URL throws.
  */
 export function mockOpenRouter(reply: (body: ChatBody, call: number) => unknown) {
+  return mockLlmEndpoint("https://openrouter.ai/", reply);
+}
+
+/**
+ * Same as mockOpenRouter for any OpenAI-compatible base URL. Responses carry
+ * no `cost` unless the endpoint is OpenRouter, as a local server's would not.
+ */
+export function mockLlmEndpoint(prefix: string, reply: (body: ChatBody, call: number) => unknown) {
+  const reportsCost = prefix.startsWith("https://openrouter.ai/");
   let call = 0;
   const calls: ChatBody[] = [];
   const fake = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const target = String(url);
-    if (!target.startsWith("https://openrouter.ai/")) throw new Error(`Unexpected network call to ${target}`);
+    if (!target.startsWith(prefix)) throw new Error(`Unexpected network call to ${target}`);
     const body = JSON.parse(String(init?.body ?? "{}")) as ChatBody;
     calls.push(body);
     const answer = reply(body, call++);
@@ -59,7 +68,7 @@ export function mockOpenRouter(reply: (body: ChatBody, call: number) => unknown)
       JSON.stringify({
         model: "test/model",
         choices: [{ message: { content } }],
-        usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.0001 },
+        usage: { prompt_tokens: 10, completion_tokens: 5, ...(reportsCost ? { cost: 0.0001 } : {}) },
       }),
       { status: 200 },
     );

@@ -277,7 +277,7 @@ export function RulesManager({
               {busy === "improve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
               Improve prompt
             </Button>
-            {!hasKey ? <span className="text-[11px] text-faint">Needs an OpenRouter key</span> : null}
+            {!hasKey ? <span className="text-[11px] text-faint">Needs a key or local endpoint in Settings</span> : null}
           </div>
 
           {improveNotes.length > 0 ? (

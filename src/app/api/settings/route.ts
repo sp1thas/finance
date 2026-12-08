@@ -1,10 +1,25 @@
 import { z } from "zod";
-import { getSettings, saveSettings } from "@/lib/settings";
-import { DEFAULT_MODELS, MODEL_TASKS } from "@/lib/config";
+import { aiReady, getSettings, resolveBaseUrl, saveSettings } from "@/lib/settings";
+import { DEFAULT_MODELS, MODEL_TASKS, type Settings } from "@/lib/config";
+import { EndpointError, isOpenRouter, normalizeBaseUrl, sameOrigin } from "@/lib/ai/endpoint";
 import { fail, json, readJson } from "@/lib/server/http";
 
 const bodySchema = z.object({
   apiKey: z.string().max(300).optional(),
+  /** Empty string resets to the default endpoint. */
+  baseUrl: z
+    .string()
+    .max(300)
+    .transform((value, ctx) => {
+      if (!value.trim()) return "";
+      try {
+        return normalizeBaseUrl(value);
+      } catch (error) {
+        ctx.addIssue({ code: "custom", message: error instanceof EndpointError ? error.message : "Invalid base URL" });
+        return z.NEVER;
+      }
+    })
+    .optional(),
   appName: z.string().trim().min(1).max(60).optional(),
   autoAccept: z.boolean().optional(),
   autoAcceptThreshold: z.number().min(0).max(1).optional(),
@@ -19,11 +34,18 @@ const bodySchema = z.object({
     .optional(),
 });
 
+function publicView(settings: Settings) {
+  const baseUrl = resolveBaseUrl(settings);
+  return {
+    settings: { ...settings, apiKey: settings.apiKey ? "configured" : "" },
+    endpoint: { baseUrl, openRouter: isOpenRouter(baseUrl), ready: aiReady(settings) },
+  };
+}
+
 export async function GET() {
   try {
-    const settings = getSettings();
     return json({
-      settings: { ...settings, apiKey: settings.apiKey ? "configured" : "" },
+      ...publicView(getSettings()),
       defaults: DEFAULT_MODELS,
       tasks: MODEL_TASKS,
       envKeyPresent: Boolean(process.env.OPENROUTER_API_KEY),
@@ -37,8 +59,15 @@ export async function PATCH(request: Request) {
   try {
     const body = bodySchema.parse(await readJson(request));
     const current = getSettings();
+    // A key issued for one provider must never be replayed to another: moving the
+    // endpoint to a different origin forgets the stored key unless a new one comes with it.
+    const movesOrigin =
+      body.baseUrl !== undefined &&
+      !sameOrigin(resolveBaseUrl(current), resolveBaseUrl({ ...current, baseUrl: body.baseUrl }));
+    const apiKey = body.apiKey !== undefined ? body.apiKey.trim() : movesOrigin ? "" : undefined;
     const next = saveSettings({
-      ...(body.apiKey !== undefined ? { apiKey: body.apiKey.trim() } : {}),
+      ...(apiKey !== undefined ? { apiKey } : {}),
+      ...(body.baseUrl !== undefined ? { baseUrl: body.baseUrl } : {}),
       ...(body.appName !== undefined ? { appName: body.appName.trim() } : {}),
       ...(body.autoAccept !== undefined ? { autoAccept: body.autoAccept } : {}),
       ...(body.autoAcceptThreshold !== undefined
@@ -47,7 +76,7 @@ export async function PATCH(request: Request) {
       ...(body.reviewBatchSize !== undefined ? { reviewBatchSize: body.reviewBatchSize } : {}),
       ...(body.models ? { models: { ...current.models, ...body.models } } : {}),
     });
-    return json({ settings: { ...next, apiKey: next.apiKey ? "configured" : "" } });
+    return json({ ...publicView(next), keyCleared: movesOrigin && body.apiKey === undefined && Boolean(current.apiKey) });
   } catch (error) {
     return fail(error);
   }
