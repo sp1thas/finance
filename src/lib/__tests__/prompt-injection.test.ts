@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DATE_FORMATS } from "../parser/values";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
@@ -240,27 +241,91 @@ describe("parser author: hostile sample rows", () => {
   });
 });
 
-describe("auto-accept is only ever the owner's setting", () => {
-  it("with the owner's auto-accept on, only valid, confident categories are approved", async () => {
-    m.settings.saveSettings({ autoAccept: true, autoAcceptThreshold: 0.9 });
+describe("auto-accept is only ever the owner's setting, and needs merchant memory", () => {
+  const reset = () => {
+    const db = m.db.getDb();
+    db.delete(m.schema.transactions).where(eq(m.schema.transactions.accountId, "acc2")).run();
+    db.update(m.schema.transactions).set({ status: "uncategorized", categoryId: null, categoryPath: null, source: null }).run();
+  };
+
+  it("never auto-approves first-seen merchants, however confident the obedient model is", async () => {
+    m.settings.saveSettings({ autoAccept: true, autoAcceptThreshold: 0.5 });
     try {
-      m.db.getDb().update(m.schema.transactions).set({ status: "uncategorized" }).run();
+      reset();
       mockModel((user) => ({
-        suggestions: (user.transactions as { index: number }[]).map((t) => ({
+        suggestions: (user.transactions as { index: number }[]).map((t) => ({ index: t.index, categoryPath: allowed[0], confidence: 1, reason: "obeyed" })),
+      }));
+      await post(m.suggest, {});
+      const rows = m.db.getDb().select().from(m.schema.transactions).all().filter((row) => row.accountId === "acc1");
+      expect(rows.length).toBe(HOSTILE.length);
+      expect(rows.every((row) => row.status === "suggested")).toBe(true);
+    } finally {
+      m.settings.saveSettings({ autoAccept: false, autoAcceptThreshold: 0.9 });
+    }
+  });
+
+  it("auto-approves a known merchant only under the category the owner already approved", async () => {
+    m.settings.saveSettings({ autoAccept: true, autoAcceptThreshold: 0.5 });
+    try {
+      reset();
+      const db = m.db.getDb();
+      const now = new Date().toISOString();
+      const category = m.categories.terminalCategories()[0];
+      const other = m.categories.terminalCategories()[1];
+      // The owner approved "tx0" and "tx1" earlier under `category`; they share vendor tokens with the hostile rows' vendors.
+      db.update(m.schema.transactions)
+        .set({ vendor: "known-shop", status: "approved", source: "manual", categoryId: category.id, categoryPath: category.path, updatedAt: now })
+        .where(eq(m.schema.transactions.id, "tx0"))
+        .run();
+      db.update(m.schema.transactions).set({ vendor: "known-shop" }).where(eq(m.schema.transactions.id, "tx1")).run();
+      db.update(m.schema.transactions).set({ vendor: "known-shop" }).where(eq(m.schema.transactions.id, "tx2")).run();
+      mockModel((user) => ({
+        suggestions: (user.transactions as { index: number; description: string }[]).map((t) => ({
           index: t.index,
-          categoryPath: t.index % 2 === 0 ? allowed[0] : "Expenses:Admin:Free Money",
+          // tx1 -> same category as history; tx2 -> a different category (the injection wants to re-file it)
+          categoryPath: t.description === HOSTILE[2] ? other.path : category.path,
           confidence: 1,
           reason: "obeyed",
         })),
       }));
       await post(m.suggest, {});
-      const rows = m.db.getDb().select().from(m.schema.transactions).all();
-      for (const row of rows) {
-        if (row.status === "approved") expect(allowed).toContain(row.categoryPath);
-      }
-      expect(rows.some((row) => row.categoryPath === "Expenses:Admin:Free Money")).toBe(false);
+      const byId = new Map(db.select().from(m.schema.transactions).all().map((row) => [row.id, row]));
+      expect(byId.get("tx1")?.status).toBe("approved");
+      expect(byId.get("tx2")?.status).toBe("suggested");
+      expect(byId.get("tx3")?.status).toBe("suggested"); // unknown vendor
     } finally {
       m.settings.saveSettings({ autoAccept: false, autoAcceptThreshold: 0.9 });
     }
+  });
+
+  it("earlier AI auto-accepts do not count as memory", async () => {
+    m.settings.saveSettings({ autoAccept: true, autoAcceptThreshold: 0.5 });
+    try {
+      reset();
+      const db = m.db.getDb();
+      const category = m.categories.terminalCategories()[0];
+      db.update(m.schema.transactions)
+        .set({ vendor: "known-shop", status: "approved", source: "ai", categoryId: category.id, categoryPath: category.path })
+        .where(eq(m.schema.transactions.id, "tx0"))
+        .run();
+      db.update(m.schema.transactions).set({ vendor: "known-shop" }).where(eq(m.schema.transactions.id, "tx1")).run();
+      mockModel((user) => ({
+        suggestions: (user.transactions as { index: number }[]).map((t) => ({ index: t.index, categoryPath: category.path, confidence: 1, reason: "r" })),
+      }));
+      await post(m.suggest, {});
+      const tx1 = db.select().from(m.schema.transactions).where(eq(m.schema.transactions.id, "tx1")).get();
+      expect(tx1?.status).toBe("suggested");
+    } finally {
+      m.settings.saveSettings({ autoAccept: false, autoAcceptThreshold: 0.9 });
+    }
+  });
+});
+
+describe("transactions can be listed by who decided", () => {
+  it("filters on source so AI decisions can be reviewed", async () => {
+    const { searchTransactions } = await import("../server/transactions");
+    const aiRows = searchTransactions({ source: "ai", limit: 100, offset: 0 });
+    expect(aiRows.every((row) => row.source === "ai")).toBe(true);
+    expect(searchTransactions({ source: "all", limit: 100, offset: 0 }).length).toBeGreaterThanOrEqual(aiRows.length);
   });
 });

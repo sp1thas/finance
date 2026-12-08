@@ -21,6 +21,7 @@ export default async function TransactionsPage({
   const filters: Filters = {
     q: value("q"),
     status: value("status") || "all",
+    source: value("source") || "all",
     accountId: value("accountId"),
     person: value("person"),
     category: value("category"),
@@ -34,6 +35,7 @@ export default async function TransactionsPage({
   const rows = searchTransactions({
     q: filters.q || undefined,
     status: filters.status,
+    source: filters.source,
     accountId: filters.accountId || undefined,
     person: filters.person || undefined,
     category: filters.category || undefined,

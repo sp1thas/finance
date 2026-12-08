@@ -84,7 +84,7 @@ Stated plainly, because they are real:
 
 - **Plaintext at rest.** `db.sqlite`, the stored statement CSVs and the OpenRouter key are not encrypted. Anyone or anything that can read `$TXN_HOME` can read the ledger. Use full-disk encryption and file permissions; encryption in the app is not planned for the beta.
 - **A compromised machine or browser** defeats everything here.
-- **Auto-accept** (off by default): when enabled, injected bank text can steer a valid category that is approved without review. Tracked in sp1thas/pennyloom#77.
+- **Auto-accept** (off by default): when enabled it only approves a merchant you have already approved under the same category (earlier AI auto-accepts do not count), so injected bank text cannot get a first-seen merchant approved unreviewed (sp1thas/pennyloom#77). A merchant you already trust can still be mis-filed within that category history, and a hostile description that looks like a trusted merchant's token shares its history; review the "AI" source filter occasionally.
 - **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, or categorise by hand and rules only.
 - **No security headers yet** (CSP, frame options) beyond what Next.js sets by default.
 - **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
