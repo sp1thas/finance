@@ -131,7 +131,7 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 
 ## Notes
 
-- Tailwind is pinned to `4.3.0`: `4.3.5` depends on an ESM-only `magic-string`, which `require(esm)` cannot load on Node < 20.19. Bump only alongside a Node upgrade.
+- Tailwind is pinned to `4.3.0`; the Node minimum is now 22, so this pin can be revisited.
 - Money is integer cents in the database and everywhere in code; format it with `src/lib/format.ts`.
 - The app trusts nothing the model says: every response is zod-validated, retried once with the error appended, and constrained to existing category paths.
 
@@ -155,4 +155,4 @@ Released under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). What the app protects, from whom and what remains risky is in the [threat model](docs/threat-model.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
