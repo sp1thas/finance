@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
 
 ### Security
+- Override `unzipper` to 0.12.5 (zip-slip advisory GHSA-2756-j7rr-9464, reached through exceljs).
 - Updated a transitive dependency (`cross-spawn`) to clear a critical advisory.
 
 ## [0.1.0]
