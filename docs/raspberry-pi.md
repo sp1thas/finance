@@ -87,7 +87,8 @@ docker compose pull && docker compose up -d
 
 ## Memory and performance
 
-- At runtime the server needs a few hundred MiB; CI records the resident memory after the import benchmark in the job summary. A 4 GB Pi has plenty of headroom.
+- At runtime the server needs a few hundred MiB. On the arm64 CI runner, after the import benchmark, `npm start` used about 270 MiB RSS and the container about 215 MiB. Every run records these figures in the job summary. A 4 GB Pi has plenty of headroom.
+- On that runner (4 Neoverse-N2 cores), compiling better-sqlite3 from source took 85 s, and the generated 5,000-row statement imported in about 1.1 s, natively and in the image. All five fixtures together took about 0.35 s.
 - `npm run build` is the most memory-hungry step. On a 2 GB board it can run out of memory without swap; prefer the Docker image there.
 - Imports are deterministic and local, so the Pi only parses, deduplicates and writes. Calls to a model (parser drafting, suggestions, rule compilation) go to OpenRouter or the endpoint you configured and are bounded by the network and the model, not the Pi. Running a local model on the same Pi is possible through an OpenAI-compatible server ([llm-endpoints.md](llm-endpoints.md)), but expect it to be slow.
 - The benchmark (`scripts/import-benchmark.ts`) imports every synthetic fixture plus a generated 5,000-row statement through the real upload and import path. CI's arm64 numbers are in the pull request that added this page and in every `arm64` workflow run summary. Expect a Pi 5 to be slower than a cloud arm64 runner.
