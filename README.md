@@ -43,6 +43,14 @@ Do not copy `db.sqlite` by hand while the app runs (WAL mode makes that unsafe).
 
 Details in [docs/backup.md](docs/backup.md).
 
+## Demo data and first run
+
+From a clean database the Overview shows a **Getting started** checklist (create an account, set an API key or a local model endpoint, import your first statement) that ticks itself from what is actually in the ledger; demo data does not count towards it.
+
+**Load demo data** (on the Overview, on Accounts and on Import while there are no accounts) imports the synthetic statements in `fixtures/statements/` through the same upload and import code as a real file: guessed spec, approved parser per account, dedup, duplicate suspects. It needs no API key and makes no network call. The demo rows arrive pre-categorised as **suggestions** (source `demo`) for you to approve in Review, and the two internal transfers wait on the Transfers page; no rule is created. Demo accounts and statements carry a **Demo** badge (and `(demo)` in account labels).
+
+**Remove demo data** (with a confirmation) deletes the demo accounts, statements and transactions together with their transfer pairs and decisions, and nothing else. A demo account that also holds a statement you uploaded yourself is kept, with that statement, and is no longer marked as demo. The API is `POST /api/demo` and `DELETE /api/demo`, behind the sign-in.
+
 ## How parsing works
 
 A parser has two halves, stored together:

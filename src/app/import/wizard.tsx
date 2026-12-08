@@ -29,7 +29,7 @@ import { cn } from "@/lib/cn";
 import { money, displayDate, plural } from "@/lib/format";
 import { describeSpec, delimiterLabel } from "@/lib/parser/describe";
 
-type AccountOption = { id: string; org: string; person: string; type: string; currency: string };
+type AccountOption = { id: string; org: string; person: string; type: string; currency: string; isDemo?: boolean };
 
 type Preview = {
   header: string[];
@@ -287,6 +287,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                       {accountList.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.org} · {account.person} · {account.type} ({account.currency})
+                          {account.isDemo ? " · demo" : ""}
                         </option>
                       ))}
                     </Select>

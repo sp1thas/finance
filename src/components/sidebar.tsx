@@ -15,6 +15,7 @@ import {
   LogOut,
   Settings2,
   Upload,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { postJson } from "@/lib/client";
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/", label: "Overview", icon: LayoutGrid },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/import", label: "Import", icon: Upload },
+  { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/review", label: "Review", icon: CheckCircle2 },
   { href: "/transactions", label: "Transactions", icon: ListFilter },
   { href: "/transfers", label: "Transfers", icon: ArrowLeftRight },
