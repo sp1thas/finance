@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Sign-in: first-run password setup (scrypt hash), signed `HttpOnly`/`SameSite=Strict` session cookie, same-origin (CSRF) checks on every state-changing route, login throttling, sign-out, and `PENNYLOOM_PASSWORD` for headless installs. The MCP endpoint keeps its own bearer token.
 
 ### Security
+- Unexpected server errors return a generic message with an error id (`Something went wrong (error id …)`); the full error is logged server-side under that id, so no stack, path or SQL text reaches the browser. Expected problems (validation, unsupported file type) keep their readable messages.
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
 
 ### Changed

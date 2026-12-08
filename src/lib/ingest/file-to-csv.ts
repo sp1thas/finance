@@ -1,3 +1,4 @@
+import { PublicError } from "@/lib/errors";
 import ExcelJS from "exceljs";
 
 export type IngestSource = "csv" | "xlsx";
@@ -85,7 +86,7 @@ export async function fileToCsv(buffer: Buffer, filename: string): Promise<Inges
   const kind = looksLikeSpreadsheet(buffer, filename);
 
   if (kind === "xls") {
-    throw new Error("Legacy .xls is not supported. Save the sheet as .xlsx or CSV first.");
+    throw new PublicError("Legacy .xls is not supported. Save the sheet as .xlsx or CSV first.");
   }
 
   if (kind === "xlsx") {
@@ -94,7 +95,7 @@ export async function fileToCsv(buffer: Buffer, filename: string): Promise<Inges
     await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     const sheet =
       workbook.worksheets.find((candidate) => candidate.rowCount > 0) ?? workbook.worksheets[0];
-    if (!sheet) throw new Error("The workbook has no sheets");
+    if (!sheet) throw new PublicError("The workbook has no sheets");
 
     const lines: string[] = [];
     sheet.eachRow({ includeEmpty: false }, (row) => {
