@@ -3,9 +3,15 @@ import type Database from "better-sqlite3";
 /**
  * Hand-written migrations, applied in order and tracked with `user_version`.
  * Keeping them in the bundle avoids depending on a migrations folder at
- * runtime. `src/db/schema.ts` documents the same shape for Drizzle queries.
+ * runtime.
+ *
+ * These migrations are the single source of truth for the database shape.
+ * `src/db/schema.ts` mirrors it for Drizzle queries, and
+ * `src/db/__tests__/migrate.test.ts` fails when the two disagree. To change
+ * the schema: edit `schema.ts`, append a new migration here with the next
+ * version number (never edit a released one), and run the tests.
  */
-const MIGRATIONS: { version: number; sql: string }[] = [
+export const MIGRATIONS: readonly { readonly version: number; readonly sql: string }[] = [
   {
     version: 1,
     sql: `
@@ -267,10 +273,18 @@ CREATE INDEX mcp_audit_at ON mcp_audit (at);
   },
 ];
 
-export function runMigrations(sqlite: Database.Database): void {
+/** The schema version this build of the code expects (`PRAGMA user_version`). */
+export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+
+/**
+ * Applies every pending migration, each in its own transaction. `target`
+ * stops at an earlier version; tests use it to build databases as an older
+ * release would have left them.
+ */
+export function runMigrations(sqlite: Database.Database, target: number = SCHEMA_VERSION): void {
   const current = sqlite.pragma("user_version", { simple: true }) as number;
   for (const migration of MIGRATIONS) {
-    if (migration.version <= current) continue;
+    if (migration.version <= current || migration.version > target) continue;
     sqlite.exec("BEGIN");
     try {
       sqlite.exec(migration.sql);

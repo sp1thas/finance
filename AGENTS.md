@@ -20,8 +20,8 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 
 | path | responsibility |
 | --- | --- |
-| `src/db/schema.ts` | Drizzle schema |
-| `src/db/migrate.ts` | hand-written DDL, versioned via `PRAGMA user_version` — change with the schema and bump the version |
+| `src/db/schema.ts` | Drizzle schema; must match what the migrations build (`src/db/__tests__/migrate.test.ts`) |
+| `src/db/migrate.ts` | hand-written DDL, versioned via `PRAGMA user_version`; the source of truth. Change with the schema by appending a migration (never edit a released one) |
 | `src/lib/parser/` | spec schema, deterministic applier, heuristics, normalisation, prose description |
 | `src/lib/dedup.ts` | fingerprint and similarity keys |
 | `src/lib/rules/` | matcher schema, evaluation, ordering, history tests, local proposals |

@@ -128,7 +128,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
 | `npm run typecheck` | `tsc --noEmit` |
 
-Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step.
+Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step. The ordered migrations in `src/db/migrate.ts` are the single source of truth for the database shape; `src/db/schema.ts` mirrors them for Drizzle, and a test fails when the two drift apart. To change the schema, edit `schema.ts`, append a migration with the next `user_version`, and run `npm test`.
 
 `fixtures/statements/` holds synthetic bank statements (invented names and amounts): CSV with signed amounts, semicolon CSV with debit and credit columns, a Greek-header file in windows-1253, an XLSX card statement, with internal transfers, duplicates and an overlapping export. `src/lib/fixtures/statements.ts` lists them in import order with a demo account each; tests import every one of them and the demo data seeds from the same list.
 
