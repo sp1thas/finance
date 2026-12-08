@@ -6,10 +6,12 @@ import { AlertTriangle, Check, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/components/ui/primitives";
 import { ApiError, patchJson } from "@/lib/client";
 import { TASK_LABELS, type ModelTask } from "@/lib/config";
+import { ENDPOINT_PRESETS, OPENROUTER_BASE_URL } from "@/lib/ai/endpoint";
 
 export type SettingsState = {
   models: Record<ModelTask, string>;
   apiKey: string;
+  baseUrl: string;
   appName: string;
   autoAccept: boolean;
   autoAcceptThreshold: number;
@@ -21,15 +23,22 @@ export function SettingsForm({
   models,
   envKey,
   modelsError,
+  effectiveBaseUrl,
+  openRouter,
 }: {
   initial: SettingsState;
-  models: { id: string; name: string; promptPrice: number; completionPrice: number }[];
+  models: { id: string; name: string; promptPrice: number | null; completionPrice: number | null }[];
   envKey: boolean;
   modelsError: string | null;
+  /** The endpoint actually in use (settings, then LLM_BASE_URL, then OpenRouter). */
+  effectiveBaseUrl: string;
+  openRouter: boolean;
 }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
   const [keyDraft, setKeyDraft] = useState("");
+  const [baseUrlDraft, setBaseUrlDraft] = useState(initial.baseUrl || effectiveBaseUrl);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -42,8 +51,13 @@ export function SettingsForm({
     setError(null);
     setSaved(false);
     try {
-      const response = await patchJson<{ settings: SettingsState }>("/api/settings", patch);
+      const response = await patchJson<{ settings: SettingsState; keyCleared?: boolean }>("/api/settings", patch);
       setSettings({ ...response.settings, apiKey: response.settings.apiKey });
+      setNotice(
+        response.keyCleared
+          ? "The endpoint moved to another server, so the stored API key was cleared. Add the key for the new endpoint if it needs one."
+          : null,
+      );
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2500);
       router.refresh();
@@ -55,8 +69,8 @@ export function SettingsForm({
   };
 
   const saveKey = async () => {
-    if (keyDraft.trim().length < 10) {
-      setError("That does not look like an OpenRouter key");
+    if (keyDraft.trim().length < (openRouter ? 10 : 1)) {
+      setError(openRouter ? "That does not look like an OpenRouter key" : "Enter a key, or leave it empty if the server needs none");
       return;
     }
     await save({ apiKey: keyDraft.trim() });
@@ -64,9 +78,16 @@ export function SettingsForm({
   };
 
   const priceLabel = (model: (typeof models)[number]) => {
+    if (model.promptPrice === null || model.completionPrice === null) return "Pricing unknown";
     if (!model.promptPrice) return null;
     const perMillion = (value: number) => `$${(value * 1_000_000).toFixed(2)}`;
     return `${perMillion(model.promptPrice)} in / ${perMillion(model.completionPrice)} out per M`;
+  };
+
+  const saveEndpoint = (value: string) => {
+    const trimmed = value.trim();
+    // Saving the OpenRouter URL stores "default", so LLM_BASE_URL or future defaults still apply.
+    void save({ baseUrl: trimmed === OPENROUTER_BASE_URL ? "" : trimmed });
   };
 
   return (
@@ -74,6 +95,11 @@ export function SettingsForm({
       {error ? (
         <div className="rounded-lg border border-danger/30 bg-danger-dim/50 px-4 py-2.5 text-[13px] text-danger">
           {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div className="flex items-start gap-2 rounded-lg border border-warn/25 bg-warn-dim/40 px-4 py-2.5 text-[13px] text-warn">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {notice}
         </div>
       ) : null}
       {saved ? (
@@ -84,26 +110,84 @@ export function SettingsForm({
 
       <Card>
         <CardHeader
-          title="OpenRouter"
-          description="One key, three model choices. The key is stored locally in SQLite; the environment variable is used as a fallback."
-          actions={<Badge tone={settings.apiKey === "configured" || envKey ? "accent" : "warn"}>
-            {settings.apiKey === "configured" ? "key in settings" : envKey ? "key in environment" : "no key"}
+          title="Model endpoint"
+          description="Any OpenAI-compatible server. OpenRouter is the default; point this at Ollama or LM Studio to keep every request on your machine."
+          actions={<Badge tone={openRouter ? "neutral" : "accent"}>{openRouter ? "OpenRouter" : "custom endpoint"}</Badge>}
+        />
+        <CardBody className="space-y-3">
+          <Field
+            label="Base URL"
+            hint="The part before /chat/completions, e.g. http://localhost:11434/v1. Only http and https; no credentials in the URL. Changing the server clears the stored key."
+          >
+            <div className="flex gap-2">
+              <Input
+                value={baseUrlDraft}
+                onChange={(event) => setBaseUrlDraft(event.target.value)}
+                placeholder={OPENROUTER_BASE_URL}
+                className="font-mono text-[12px]"
+                maxLength={300}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <Button variant="primary" onClick={() => saveEndpoint(baseUrlDraft)} disabled={busy !== null}>
+                {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Save endpoint
+              </Button>
+            </div>
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            {ENDPOINT_PRESETS.map((preset) => (
+              <Button
+                key={preset.id}
+                size="sm"
+                variant="secondary"
+                onClick={() => setBaseUrlDraft(preset.baseUrl)}
+                disabled={busy !== null}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+          <p className="text-[11px] leading-relaxed text-faint">
+            In use: <code className="text-muted">{effectiveBaseUrl}</code>.{" "}
+            {openRouter
+              ? "Requests go to OpenRouter and the upstream provider of the model you pick."
+              : "Requests go only to this server. A local server usually needs no key, and reports no prices, so cost shows as unknown."}
+          </p>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={openRouter ? "OpenRouter" : "Key and models"}
+          description={
+            openRouter
+              ? "One key, three model choices. The key is stored locally in SQLite; the environment variable is used as a fallback."
+              : "The key is optional for a local server. Model ids are whatever the server serves, e.g. llama3.1:8b on Ollama."
+          }
+          actions={<Badge tone={settings.apiKey === "configured" || envKey || !openRouter ? "accent" : "warn"}>
+            {settings.apiKey === "configured" ? "key in settings" : envKey ? "key in environment" : openRouter ? "no key" : "no key needed"}
           </Badge>}
         />
         <CardBody className="space-y-4">
-          <Field
-            label="App name"
-            hint="Sent as X-OpenRouter-Title, so this app is attributed in OpenRouter's analytics and rankings."
-          >
-            <Input
-              value={settings.appName}
-              onChange={(event) => update("appName", event.target.value)}
-              placeholder="Pennyloom"
-              maxLength={60}
-            />
-          </Field>
+          {openRouter ? (
+            <Field
+              label="App name"
+              hint="Sent as X-OpenRouter-Title, so this app is attributed in OpenRouter's analytics and rankings."
+            >
+              <Input
+                value={settings.appName}
+                onChange={(event) => update("appName", event.target.value)}
+                placeholder="Pennyloom"
+                maxLength={60}
+              />
+            </Field>
+          ) : null}
 
-          <Field label="API key" hint="Get one at openrouter.ai/keys. Leave blank to keep the current key.">
+          <Field
+            label="API key"
+            hint={openRouter ? "Get one at openrouter.ai/keys. Leave blank to keep the current key." : "Optional. Only sent to the endpoint above."}
+          >
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
@@ -111,7 +195,7 @@ export function SettingsForm({
                   type="password"
                   value={keyDraft}
                   onChange={(event) => setKeyDraft(event.target.value)}
-                  placeholder={settings.apiKey === "configured" ? "•••••••••••••••• (configured)" : "sk-or-v1-…"}
+                  placeholder={settings.apiKey === "configured" ? "•••••••••••••••• (configured)" : openRouter ? "sk-or-v1-…" : "(none)"}
                   className="pl-8"
                   autoComplete="off"
                 />
@@ -157,7 +241,7 @@ export function SettingsForm({
                     onChange={(event) =>
                       update("models", { ...settings.models, [task]: event.target.value })
                     }
-                    placeholder="openai/gpt-4o-mini"
+                    placeholder={openRouter ? "openai/gpt-4o-mini" : "llama3.1:8b"}
                     className="font-mono text-[12px]"
                   />
                   <datalist id={`models-${task}`}>
@@ -172,7 +256,7 @@ export function SettingsForm({
                   <span>
                     {models.find((model) => model.id === settings.models[task])
                       ? priceLabel(models.find((model) => model.id === settings.models[task])!) ?? ""
-                      : "Not in the local catalogue; it will still be sent to OpenRouter."}
+                      : `Not in the catalogue; it will still be sent to ${openRouter ? "OpenRouter" : "the endpoint"}.`}
                   </span>
                   <span>{models.length} models available</span>
                 </div>
@@ -187,7 +271,7 @@ export function SettingsForm({
               disabled={busy !== null}
             >
               {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              Save OpenRouter settings
+              Save model settings
             </Button>
           </div>
         </CardBody>

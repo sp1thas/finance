@@ -108,7 +108,7 @@ export function Sidebar({ uncategorized }: { uncategorized: number }) {
             Sign out
           </button>
           <div className="rounded-lg border border-line bg-panel px-3 py-2 text-[11px] leading-relaxed text-faint">
-            Local-first. SQLite on this machine, OpenRouter for the model.
+            Local-first. SQLite on this machine, OpenRouter or a local model.
           </div>
         </div>
       </div>

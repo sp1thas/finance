@@ -4,8 +4,9 @@ import { llmCalls, transactions } from "@/db/schema";
 import { BackupsCard } from "./backups-card";
 import { SettingsForm } from "./form";
 import { Card, CardBody, CardHeader, PageHeader, Stat } from "@/components/ui/primitives";
-import { listOpenRouterModels } from "@/lib/ai/client";
-import { getSettings } from "@/lib/settings";
+import { listModels } from "@/lib/ai/client";
+import { getSettings, resolveBaseUrl } from "@/lib/settings";
+import { isOpenRouter } from "@/lib/ai/endpoint";
 import { backupOverview } from "@/lib/server/backups";
 import { databasePath, dataHome } from "@/db";
 
@@ -13,10 +14,12 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const settings = getSettings();
-  let models: { id: string; name: string; promptPrice: number; completionPrice: number }[] = [];
+  const baseUrl = resolveBaseUrl(settings);
+  const openRouter = isOpenRouter(baseUrl);
+  let models: { id: string; name: string; promptPrice: number | null; completionPrice: number | null }[] = [];
   let modelsError: string | null = null;
   try {
-    models = await listOpenRouterModels().then((rows) =>
+    models = await listModels().then((rows) =>
       rows.map((row) => ({
         id: row.id,
         name: row.name,
@@ -47,7 +50,7 @@ export default async function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Models, key, and how much rope"
-        description="Everything here is local. The key never leaves this machine except in a request to OpenRouter."
+        description="Everything here is local. The key never leaves this machine except in a request to the model endpoint you configure."
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -65,13 +68,16 @@ export default async function SettingsPage() {
           initial={{
             models: settings.models,
             apiKey: settings.apiKey ? "configured" : "",
+            baseUrl: settings.baseUrl,
             appName: settings.appName,
             autoAccept: settings.autoAccept,
             autoAcceptThreshold: settings.autoAcceptThreshold,
             reviewBatchSize: settings.reviewBatchSize,
           }}
           models={models}
-          envKey={Boolean(process.env.OPENROUTER_API_KEY)}
+          envKey={Boolean(openRouter ? process.env.OPENROUTER_API_KEY : process.env.LLM_API_KEY)}
+          effectiveBaseUrl={baseUrl}
+          openRouter={openRouter}
           modelsError={modelsError}
         />
 
@@ -106,7 +112,8 @@ export default async function SettingsPage() {
               <li>• Rules are tested against history before approval and cannot silently rewrite the ledger.</li>
               <li>• Duplicate detection never drops a possible match; suspects are imported and flagged.</li>
               <li>• The key is only used server-side, in draft generation and categorisation.</li>
-              <li>• The API key resolution order is settings, then <code className="text-muted">OPENROUTER_API_KEY</code>.</li>
+              <li>• The API key resolution order is settings, then <code className="text-muted">OPENROUTER_API_KEY</code> (OpenRouter only) or <code className="text-muted">LLM_API_KEY</code> (a custom endpoint).</li>
+              <li>• The endpoint is settings, then <code className="text-muted">LLM_BASE_URL</code>, then OpenRouter. Only http(s) URLs without credentials are accepted.</li>
             </ul>
           </CardBody>
         </Card>

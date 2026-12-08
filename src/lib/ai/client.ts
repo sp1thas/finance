@@ -2,12 +2,20 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { llmCalls } from "@/db/schema";
 import { ulid } from "@/lib/ids";
-import { getSettings, modelFor, resolveApiKey } from "@/lib/settings";
+import { getSettings, modelFor, resolveApiKey, resolveBaseUrl } from "@/lib/settings";
+import { endpointLabel, isOpenRouter } from "./endpoint";
 import { openRouterHeaders } from "./headers";
 import type { ModelTask } from "@/lib/config";
 
-const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
-const MODELS_ENDPOINT = "https://openrouter.ai/api/v1/models";
+/** Headers for a request to the configured endpoint. */
+function requestHeaders(baseUrl: string, apiKey: string, appName: string): Record<string, string> {
+  if (isOpenRouter(baseUrl)) return openRouterHeaders({ apiKey, appName });
+  // A custom endpoint gets no OpenRouter attribution, and no Authorization header without a key.
+  return {
+    "Content-Type": "application/json",
+    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+  };
+}
 
 export class AiError extends Error {
   status?: number;
@@ -23,8 +31,9 @@ export type ModelInfo = {
   id: string;
   name: string;
   contextLength: number;
-  promptPrice: number;
-  completionPrice: number;
+  /** USD per token; null when the endpoint publishes no pricing (local servers). */
+  promptPrice: number | null;
+  completionPrice: number | null;
 };
 
 type ChatJsonArgs<T> = {
@@ -93,16 +102,30 @@ function record(call: {
   }
 }
 
+/** True when an error body says the server does not support `response_format`. */
+function rejectsResponseFormat(status: number, detail: string): boolean {
+  return status >= 400 && status < 500 && /response_format|json_object/i.test(detail);
+}
+
 /**
- * One JSON-structured completion against OpenRouter, validated by zod, with one
- * repair round trip when the model drifts. `json_object` mode is used instead
- * of strict json_schema so any model in the catalogue can be selected.
+ * One JSON-structured completion against the configured OpenAI-compatible
+ * endpoint (OpenRouter by default), validated by zod, with one repair round
+ * trip when the model drifts. `json_object` mode is used instead of strict
+ * json_schema so any model in the catalogue can be selected; a custom server
+ * that rejects `response_format` is retried once without it, since the prompt
+ * already asks for bare JSON.
  */
 export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult<T>> {
-  const apiKey = resolveApiKey();
-  if (!apiKey) {
+  const settings = getSettings();
+  const baseUrl = resolveBaseUrl(settings);
+  const openRouter = isOpenRouter(baseUrl);
+  const label = endpointLabel(baseUrl);
+  const apiKey = resolveApiKey(settings);
+  if (!apiKey && openRouter) {
     throw new AiError("No OpenRouter API key. Add one in Settings or set OPENROUTER_API_KEY.", 412);
   }
+  const endpoint = `${baseUrl}/chat/completions`;
+  let useResponseFormat = true;
   const model = args.model ?? modelFor(args.task);
   const maxAttempts = args.maxAttempts ?? 2;
   const schema = z.toJSONSchema(args.schema, { io: "output", unrepresentable: "any" });
@@ -120,23 +143,26 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
     const started = Date.now();
     let response: Response;
     try {
-      response = await fetch(ENDPOINT, {
+      response = await fetch(endpoint, {
         method: "POST",
-        headers: openRouterHeaders({ apiKey, appName: getSettings().appName }),
+        headers: requestHeaders(baseUrl, apiKey, settings.appName),
         body: JSON.stringify({
           model,
           messages,
           temperature: args.temperature ?? 0.1,
           max_tokens: args.maxTokens ?? 2000,
-          response_format: { type: "json_object" },
-          usage: { include: true },
+          ...(useResponseFormat ? { response_format: { type: "json_object" } } : {}),
+          // OpenRouter-only extension; other servers do not need to see it.
+          ...(openRouter ? { usage: { include: true } } : {}),
         }),
+        // An API endpoint has no business redirecting; never replay the key elsewhere.
+        redirect: "error",
         signal: AbortSignal.timeout(120_000),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       record({ task: args.task, model, durationMs: Date.now() - started, ok: false, error: message });
-      throw new AiError(`Could not reach OpenRouter: ${message}`);
+      throw new AiError(`Could not reach ${label}: ${message}`);
     }
 
     const body = await response.text();
@@ -155,6 +181,11 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
         ok: false,
         error: `${response.status}: ${detail}`,
       });
+      if (!openRouter && useResponseFormat && rejectsResponseFormat(response.status, detail)) {
+        useResponseFormat = false;
+        attempt -= 1; // a capability probe, not a model attempt
+        continue;
+      }
       throw new AiError(`${model}: ${detail}`, response.status);
     }
 
@@ -166,14 +197,15 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
     try {
       payload = JSON.parse(body);
     } catch {
-      throw new AiError("OpenRouter returned a non-JSON response");
+      throw new AiError(`${label} returned a non-JSON response`);
     }
 
     const raw = payload.choices?.[0]?.message?.content ?? "";
     const usage = {
       promptTokens: payload.usage?.prompt_tokens,
       completionTokens: payload.usage?.completion_tokens,
-      costUsd: payload.usage?.cost,
+      // Only OpenRouter reports a cost; elsewhere it is unknown and stored as null.
+      costUsd: typeof payload.usage?.cost === "number" ? payload.usage.cost : undefined,
     };
 
     try {
@@ -209,15 +241,37 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
   throw new AiError(`The model did not return valid JSON. ${lastError}`);
 }
 
-export async function listOpenRouterModels(): Promise<ModelInfo[]> {
-  const response = await fetch(MODELS_ENDPOINT, { next: { revalidate: 3600 } });
-  if (!response.ok) throw new AiError(`Could not list models (${response.status})`);
+function parsePrice(value: string | number | undefined): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
+/**
+ * The model catalogue of the configured endpoint (`GET {base}/models`).
+ * OpenRouter adds names, context length and pricing; a local server usually
+ * returns ids only, and its prices stay null (unknown, not free).
+ */
+export async function listModels(): Promise<ModelInfo[]> {
+  const settings = getSettings();
+  const baseUrl = resolveBaseUrl(settings);
+  const openRouter = isOpenRouter(baseUrl);
+  const apiKey = resolveApiKey(settings);
+  const response = await fetch(`${baseUrl}/models`, {
+    // OpenRouter's catalogue is public; only a custom endpoint gets the key.
+    ...(openRouter
+      ? { next: { revalidate: 3600 } }
+      : { headers: requestHeaders(baseUrl, apiKey, settings.appName), cache: "no-store" as const }),
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new AiError(`Could not list models from ${endpointLabel(baseUrl)} (${response.status})`);
   const payload = (await response.json()) as {
     data?: {
       id: string;
       name?: string;
       context_length?: number;
-      pricing?: { prompt?: string; completion?: string };
+      pricing?: { prompt?: string | number; completion?: string | number };
     }[];
   };
   const allowlist = (process.env.OPENROUTER_MODEL_ALLOWLIST ?? "")
@@ -225,14 +279,15 @@ export async function listOpenRouterModels(): Promise<ModelInfo[]> {
     .map((value) => value.trim())
     .filter(Boolean);
 
-  return (payload.data ?? [])
+  return (Array.isArray(payload.data) ? payload.data : [])
+    .filter((model) => typeof model?.id === "string")
     .filter((model) => (allowlist.length === 0 ? true : allowlist.includes(model.id)))
     .map((model) => ({
       id: model.id,
       name: model.name ?? model.id,
       contextLength: model.context_length ?? 0,
-      promptPrice: Number(model.pricing?.prompt ?? 0),
-      completionPrice: Number(model.pricing?.completion ?? 0),
+      promptPrice: parsePrice(model.pricing?.prompt),
+      completionPrice: parsePrice(model.pricing?.completion),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

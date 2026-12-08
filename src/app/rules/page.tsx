@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/primitives";
 import { describeMatcher } from "@/lib/rules/engine";
 import { loadRules } from "@/lib/server/rules";
 import { terminalCategories } from "@/lib/server/categories";
-import { resolveApiKey } from "@/lib/settings";
+import { aiReady } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,7 @@ export default function RulesPage() {
         title="Prose in, matcher out"
         description="A rule is a sentence you can audit and a matcher that runs. Every rule is tested against history before it is approved, so a broad one cannot quietly eat the ledger."
       />
-      <RulesManager rules={rules} categories={terminalCategories()} hasKey={Boolean(resolveApiKey())} />
+      <RulesManager rules={rules} categories={terminalCategories()} hasKey={aiReady()} />
     </>
   );
 }

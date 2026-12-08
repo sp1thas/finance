@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
+import { OPENROUTER_BASE_URL, isOpenRouter, safeBaseUrl } from "./ai/endpoint";
 import { DEFAULT_MODELS, DEFAULT_SETTINGS, type ModelTask, type Settings } from "./config";
 
 function readAll(): Record<string, unknown> {
@@ -23,6 +24,7 @@ export function getSettings(): Settings {
   return {
     models,
     apiKey: typeof values.apiKey === "string" ? values.apiKey : DEFAULT_SETTINGS.apiKey,
+    baseUrl: typeof values.baseUrl === "string" ? values.baseUrl : DEFAULT_SETTINGS.baseUrl,
     appName:
       typeof values.appName === "string" && values.appName.trim()
         ? values.appName
@@ -54,9 +56,32 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   return getSettings();
 }
 
-/** Settings win; the environment is the fallback so keys stay out of the DB. */
-export function resolveApiKey(): string {
-  return getSettings().apiKey || process.env.OPENROUTER_API_KEY || "";
+/**
+ * The endpoint every AI task calls: the base URL saved in Settings, then
+ * LLM_BASE_URL from the environment, then OpenRouter. An invalid value is
+ * ignored rather than used, so a typo can never send data somewhere odd.
+ */
+export function resolveBaseUrl(settings: Settings = getSettings()): string {
+  return safeBaseUrl(settings.baseUrl) ?? safeBaseUrl(process.env.LLM_BASE_URL) ?? OPENROUTER_BASE_URL;
+}
+
+/**
+ * Settings win; the environment is the fallback so keys stay out of the DB.
+ * OPENROUTER_API_KEY is only ever sent to OpenRouter; a custom endpoint reads
+ * LLM_API_KEY instead, so an OpenRouter key never reaches another server.
+ */
+export function resolveApiKey(settings: Settings = getSettings()): string {
+  if (settings.apiKey) return settings.apiKey;
+  const envKey = isOpenRouter(resolveBaseUrl(settings)) ? process.env.OPENROUTER_API_KEY : process.env.LLM_API_KEY;
+  return envKey || "";
+}
+
+/**
+ * Whether AI tasks can run. OpenRouter needs a key; a custom (often local)
+ * endpoint may not, so it counts as ready without one.
+ */
+export function aiReady(settings: Settings = getSettings()): boolean {
+  return Boolean(resolveApiKey(settings)) || !isOpenRouter(resolveBaseUrl(settings));
 }
 
 export function modelFor(task: ModelTask): string {
