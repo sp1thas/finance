@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Release workflow: a signed tag `v*` builds, checks and creates a draft GitHub Release.
 - Sign-in: first-run password setup (scrypt hash), signed `HttpOnly`/`SameSite=Strict` session cookie, same-origin (CSRF) checks on every state-changing route, login throttling, sign-out, and `PENNYLOOM_PASSWORD` for headless installs. The MCP endpoint keeps its own bearer token.
 
+### Security
+- CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
+
 ### Changed
 - `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.
 - Renamed the project from Ledgerlens to **Pennyloom** (package, UI, MCP server name, export file name).

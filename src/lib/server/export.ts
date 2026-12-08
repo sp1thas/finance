@@ -1,6 +1,7 @@
 import { and, count, eq, gte, lte, or, sql } from "drizzle-orm";
 import Papa from "papaparse";
 import { getDb } from "@/db";
+import { neutraliseRecord } from "@/lib/csv-safe";
 import { accounts, categories, rules, statements, transactions } from "@/db/schema";
 
 export type ExportFilters = {
@@ -96,7 +97,7 @@ export function buildExport(filters: ExportFilters, limit = 100_000) {
 
   const records = rows.map(({ transaction: row, org, person, type, statementFile, rulePrompt }) => {
     const [division, group, klass, leaf] = splitPath(row.categoryPath);
-    return {
+    return neutraliseRecord({
       id: row.id,
       account_id: row.accountId,
       org,
@@ -124,7 +125,7 @@ export function buildExport(filters: ExportFilters, limit = 100_000) {
       statement_row: row.sourceRow == null ? "" : String(row.sourceRow),
       fingerprint: row.fingerprint,
       transfer_id: row.transferId ?? "",
-    };
+    });
   });
 
   const csv = Papa.unparse(records, { columns: [...EXPORT_COLUMNS], newline: "\n" });

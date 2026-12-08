@@ -111,6 +111,9 @@ COICOP 2018 under `Expenses`: division, group, class, then an optional leaf. The
 
 ## Export columns
 
+Text cells that start with `=`, `+`, `-` or `@` (or a tab or line break) are exported with a leading `'` so spreadsheets never evaluate bank text as a formula. Amounts are unchanged.
+
+
 `id, account_id, org, person, account_type, date, value_date, amount, currency, direction, description_raw, counterparty, vendor, category_path, coicop_division, coicop_group, coicop_class, coicop_leaf, confidence, status, source, rule_id, rule_prompt, statement_file, statement_row, fingerprint`
 
 UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal strings.
