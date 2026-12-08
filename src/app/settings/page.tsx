@@ -76,6 +76,7 @@ export default async function SettingsPage() {
             autoAccept: settings.autoAccept,
             autoAcceptThreshold: settings.autoAcceptThreshold,
             reviewBatchSize: settings.reviewBatchSize,
+            redactBeforeSending: settings.redactBeforeSending,
           }}
           models={models}
           envKey={Boolean(openRouter ? process.env.OPENROUTER_API_KEY : process.env.LLM_API_KEY)}

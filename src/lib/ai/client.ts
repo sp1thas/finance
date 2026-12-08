@@ -8,6 +8,8 @@ import { openRouterHeaders } from "./headers";
 import { checkBudget } from "./budget";
 import { estimatePrepared } from "./estimate";
 import { cachedPricing, costFromUsage, rememberCatalogue } from "./pricing";
+import { Redactor, type RedactionCounts } from "./redact";
+import { redactionNames } from "@/lib/server/redaction";
 import type { ModelTask, Settings } from "@/lib/config";
 
 /** Headers for a request to the configured endpoint. */
@@ -68,6 +70,8 @@ export type PreparedChat = {
   url: string;
   endpoint: string;
   body: ChatRequestBody;
+  /** Distinct values replaced by placeholders, or null when redaction is off. */
+  redaction: RedactionCounts | null;
 };
 
 export type ChatJsonResult<T> = {
@@ -136,10 +140,17 @@ function rejectsResponseFormat(status: number, detail: string): boolean {
  * it describe the real request.
  */
 export function prepareChat<T>(args: ChatJsonArgs<T>, settings: Settings = getSettings()): PreparedChat {
+  return prepareWithRedactor(args, settings).prepared;
+}
+
+/** prepareChat plus the redactor that can put the placeholders back; it never leaves the server. */
+function prepareWithRedactor<T>(args: ChatJsonArgs<T>, settings: Settings): { prepared: PreparedChat; redactor: Redactor | null } {
+  const redactor = settings.redactBeforeSending ? new Redactor(redactionNames()) : null;
+  const user = redactor ? redactor.redactMessage(args.user) : args.user;
   const baseUrl = resolveBaseUrl(settings);
   const openRouter = isOpenRouter(baseUrl);
   const schema = z.toJSONSchema(args.schema, { io: "output", unrepresentable: "any" });
-  return {
+  const prepared: PreparedChat = {
     task: args.task,
     url: `${baseUrl}/chat/completions`,
     endpoint: endpointLabel(baseUrl),
@@ -150,7 +161,7 @@ export function prepareChat<T>(args: ChatJsonArgs<T>, settings: Settings = getSe
           role: "system",
           content: `${args.system}\n\nReply with one JSON object only: no prose, no markdown fences. It must validate against this JSON Schema:\n${JSON.stringify(schema)}`,
         },
-        { role: "user", content: args.user },
+        { role: "user", content: user },
       ],
       temperature: args.temperature ?? 0.1,
       max_tokens: args.maxTokens ?? 2000,
@@ -158,7 +169,9 @@ export function prepareChat<T>(args: ChatJsonArgs<T>, settings: Settings = getSe
       // OpenRouter-only extension; other servers do not need to see it.
       ...(openRouter ? { usage: { include: true as const } } : {}),
     },
+    redaction: redactor ? redactor.counts : null,
   };
+  return { prepared, redactor };
 }
 
 /**
@@ -178,7 +191,7 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
   if (!apiKey && openRouter) {
     throw new AiError("No OpenRouter API key. Add one in Settings or set OPENROUTER_API_KEY.", 412);
   }
-  const prepared = prepareChat(args, settings);
+  const { prepared, redactor } = prepareWithRedactor(args, settings);
   const { url: endpoint } = prepared;
   let useResponseFormat = true;
   const model = prepared.body.model;
@@ -261,7 +274,9 @@ export async function chatJson<T>(args: ChatJsonArgs<T>): Promise<ChatJsonResult
       const parsed = args.schema.safeParse(extractJson(raw));
       if (parsed.success) {
         record({ task: args.task, model, ...usage, durationMs: Date.now() - started, ok: true });
-        return { data: parsed.data, model: payload.model ?? model, usage };
+        // Placeholders in the answer are restored locally before anyone sees or stores it.
+        const data = redactor ? redactor.restore(parsed.data) : parsed.data;
+        return { data, model: payload.model ?? model, usage };
       }
       lastError = parsed.error.issues
         .slice(0, 6)

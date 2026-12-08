@@ -26,6 +26,7 @@ const bodySchema = z.object({
   reviewBatchSize: z.number().int().min(5).max(300).optional(),
   /** USD per UTC calendar month; null removes the cap. */
   monthlySpendCapUsd: z.number().min(0).max(100_000).nullable().optional(),
+  redactBeforeSending: z.boolean().optional(),
   models: z
     .object({
       parser: z.string().min(1),
@@ -77,6 +78,7 @@ export async function PATCH(request: Request) {
         : {}),
       ...(body.reviewBatchSize !== undefined ? { reviewBatchSize: body.reviewBatchSize } : {}),
       ...(body.monthlySpendCapUsd !== undefined ? { monthlySpendCapUsd: body.monthlySpendCapUsd } : {}),
+      ...(body.redactBeforeSending !== undefined ? { redactBeforeSending: body.redactBeforeSending } : {}),
       ...(body.models ?{ models: { ...current.models, ...body.models } } : {}),
     });
     return json({ ...publicView(next), keyCleared: movesOrigin && body.apiKey === undefined && Boolean(current.apiKey) });

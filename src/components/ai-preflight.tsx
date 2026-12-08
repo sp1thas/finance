@@ -14,6 +14,8 @@ export type PreflightInfo = {
   estimate: { promptTokens: number; maxCompletionTokens: number; costUsd: number | null };
   pricingKnown: boolean;
   budget: { capUsd: number | null; spentUsd: number; blocked: boolean; message: string };
+  requests: { url: string; body: { messages: { role: string; content: string }[] } & Record<string, unknown> }[];
+  redaction: { IBAN: number; ACCOUNT: number; NAME: number } | null;
 };
 
 type Pending = { label: string; info: PreflightInfo; onRun: () => void };
@@ -101,6 +103,41 @@ export function PreflightSummary({ info }: { info: PreflightInfo }) {
   );
 }
 
+/**
+ * Exactly what will be sent, request by request: the URL and the JSON body as
+ * the server built it (the same object it then sends). Shown pretty-printed.
+ */
+export function PayloadPreview({ info }: { info: PreflightInfo }) {
+  const redaction = info.redaction;
+  const replaced = redaction ? redaction.IBAN + redaction.ACCOUNT + redaction.NAME : 0;
+  return (
+    <details className="rounded-lg border border-line bg-panel2/30">
+      <summary className="cursor-pointer px-3 py-2 text-[12px] text-muted">
+        What will be sent to the model
+        <span className="ml-2 text-faint">
+          {redaction
+            ? replaced > 0
+              ? `redaction on: ${redaction.IBAN} IBAN, ${redaction.ACCOUNT} account number, ${redaction.NAME} name values replaced`
+              : "redaction on: nothing to replace"
+            : "redaction off"}
+        </span>
+      </summary>
+      <div className="max-h-80 space-y-3 overflow-auto border-t border-line px-3 py-2">
+        {info.requests.map((request, index) => (
+          <div key={index}>
+            <div className="mb-1 font-mono text-[10.5px] text-faint">
+              {info.requests.length > 1 ? `Request ${index + 1} of ${info.requests.length} · ` : ""}POST {request.url}
+            </div>
+            <pre className="whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed text-muted">
+              {JSON.stringify(request.body, null, 2)}
+            </pre>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 function PreflightDialog({ pending, onCancel, onRun }: { pending: Pending; onCancel: () => void; onRun: () => void }) {
   const { info } = pending;
   return (
@@ -125,6 +162,7 @@ function PreflightDialog({ pending, onCancel, onRun }: { pending: Pending; onCan
         />
         <CardBody className="space-y-4">
           <PreflightSummary info={info} />
+          <PayloadPreview info={info} />
           {info.budget.blocked ? (
             <div className="flex items-start gap-2 rounded-lg border border-warn/25 bg-warn-dim/40 px-3 py-2 text-[12px] text-warn">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
