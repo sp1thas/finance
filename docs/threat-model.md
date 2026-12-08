@@ -1,0 +1,96 @@
+# Threat model
+
+Pennyloom reads bank statements, keeps a ledger in SQLite and sends parts of it to a language model you choose. This page says what it protects, from whom, where the trust boundaries are, and which risks remain. It describes the app as of the M1 security baseline; report anything that looks wrong through [SECURITY.md](../SECURITY.md).
+
+## Default posture
+
+One person, one machine, one browser. `npm run dev` and `npm start` bind to `127.0.0.1`, the app asks for a password on first run, and the only data that leaves the machine is what you send to OpenRouter and the model you picked. Everything below assumes that posture; the section [When it is exposed](#when-it-is-exposed) says what changes otherwise.
+
+## Assets
+
+| Asset | Why it matters | Where it lives |
+| --- | --- | --- |
+| Ledger: transactions, accounts, balances, statement CSVs | Reveals income, spending, habits, family structure | `$TXN_HOME/db.sqlite` (plaintext SQLite) |
+| Household context: people, employment, pay, goals | Sensitive personal data | same database |
+| App password hash and session secret | Gate to everything else | `settings` table (scrypt hash, random secret) |
+| OpenRouter API key | Spendable credit | `settings` table, or `OPENROUTER_API_KEY` |
+| MCP tokens | Read access to the ledger from outside the UI | `mcp_tokens` table, stored as SHA-256 hashes |
+| Exported CSV | Whole ledger in one file | wherever you save it |
+
+## Actors
+
+| Actor | Capability assumed |
+| --- | --- |
+| You | Owner. Trusted. |
+| Someone on your network | Can send HTTP to the port if the app is exposed beyond loopback |
+| A website you visit | Can make your browser send requests to `localhost` (CSRF, DNS rebinding) |
+| A hostile statement or bank text | Controls CSV/XLSX contents and transaction descriptions; reaches the model and your spreadsheet |
+| The model provider and the model | Sees what you send; its output is untrusted |
+| An MCP client you authorise | Read access through a token you issued |
+| Another local user or malware on your machine | Out of scope (see residual risks) |
+
+## Trust boundaries and data flows
+
+```
+ browser ──(session cookie, same-origin)──▶ Next.js app ──▶ SQLite in $TXN_HOME
+                                              │   ▲
+   uploaded CSV/XLSX ─(size cap, zip checks)──┘   │
+                                              │   └── MCP client ─(bearer token, rate limit, read-only)
+                                              ▼
+                                         OpenRouter ─▶ model
+```
+
+1. **Browser to app.** Password sign-in, signed `HttpOnly`/`SameSite=Strict` cookie, same-origin check on every state-changing request, login throttling.
+2. **Upload to parser.** Files are untrusted. The size cap is enforced while the body streams, `.xlsx` archives are inflated under a hard cap before parsing, sheet/row/cell counts are limited and macro files are refused.
+3. **App to model.** Only the following leave the machine, to OpenRouter and the model you configured:
+   - *categorise:* for each transaction in a batch the date, absolute amount, currency, description and counterparty; the list of allowed category paths; up to 25 of your approved rules; optional guidance text;
+   - *rules:* the rule sentence you typed or an example set of descriptions, counterparties, vendors and amounts, the category list and your account labels;
+   - *parser:* the header and up to 25 sample rows (cells cut at 120 characters) of a statement, the account's bank name, person, type and currency, and your notes.
+   Names of household members appear only if they are in those fields. Nothing is sent without you pressing a button that calls the model, and the whole app works without a key apart from these three tasks.
+4. **Model to app.** Output is untrusted: zod-validated, retried once, and constrained to existing category paths. It lands as `suggested`; a rule is `proposed` until you approve it.
+5. **App to MCP clients.** `/api/mcp` is read-only, needs a live named token, is rate limited per token and logged by method and tool name.
+6. **App to spreadsheet.** The exported CSV neutralises cells that a spreadsheet would run as a formula.
+
+## Threats and mitigations
+
+| # | Threat | Mitigation | Issue |
+| --- | --- | --- | --- |
+| T1 | Another device on the network reaches the app | Binds to `127.0.0.1`; warning banner when reached through another host | sp1thas/pennyloom#7 |
+| T2 | Anyone who reaches the app reads or edits the ledger | App password (scrypt), session cookie, setup only from loopback, login throttle | sp1thas/pennyloom#8 |
+| T3 | A website drives the app from your browser (CSRF) | `SameSite=Strict` cookie plus Origin/Referer check on non-safe methods | sp1thas/pennyloom#8 |
+| T4 | MCP token leaked, shared too widely or never rotated | Hashed storage, shown once, several named tokens, revoke, last-used time, rate limit, audit log, read-only scope | sp1thas/pennyloom#9 |
+| T5 | A malicious bank description runs as a formula when you open the export | Text cells starting with `=` `+` `-` `@` tab CR LF get a leading quote | sp1thas/pennyloom#10 |
+| T6 | A pathological rule regex hangs the server (ReDoS) | Length cap, structural check for nested/quantified groups and backreferences, input cap | sp1thas/pennyloom#11 |
+| T7 | A huge upload or zip bomb exhausts memory; macro workbooks | Streaming size cap, bounded inflation, sheet/row/cell limits, `.xlsm` refused | sp1thas/pennyloom#12 |
+| T8 | Error responses leak paths, SQL or stack traces | Generic 500 with an error id; details only in the server log | sp1thas/pennyloom#13 |
+| T9 | Instructions hidden in bank text steer the model | Text sent as data, output validated and constrained, results stay suggestions, settings and rules cannot be changed by output; corpus tested in CI | sp1thas/pennyloom#14 |
+| T10 | A vulnerable dependency in the upload path (zip slip in `unzipper`) | Override to a patched release; `npm audit` gates CI | sp1thas/pennyloom#71 |
+| T11 | Running on an unsupported Node crashes or misbehaves | Node 22 declared in `engines`, `.nvmrc`, README | sp1thas/pennyloom#69 |
+| T12 | Supply-chain and CI tampering | Actions pinned by SHA, Dependabot, CodeQL, signed-tag releases, branch protection | sp1thas/pennyloom#3, #5, #6 |
+
+## When it is exposed
+
+If you run it for other devices (home server, VPN, container), you are moving from "one person on one machine" to "a network service":
+
+- Put it behind a reverse proxy that terminates HTTPS. The password, the session cookie and the ledger would otherwise cross the network in clear text.
+- The session cookie gets the `Secure` flag only when the request is HTTPS; the loopback banner can be hidden by a proxy that rewrites `Host`. Do not rely on it.
+- Login throttling is process-wide, not per client, so a determined guesser can lock you out for up to 15 minutes. Use a long password and rate limit at the proxy.
+- `/api/mcp` is the one route outside the password. Treat its tokens like passwords and keep the rate limit low.
+- There is no multi-user model: anyone who signs in sees everything.
+
+## Residual risks
+
+Stated plainly, because they are real:
+
+- **Plaintext at rest.** `db.sqlite`, the stored statement CSVs and the OpenRouter key are not encrypted. Anyone or anything that can read `$TXN_HOME` can read the ledger. Use full-disk encryption and file permissions; encryption in the app is not planned for the beta.
+- **A compromised machine or browser** defeats everything here.
+- **Auto-accept** (off by default): when enabled, injected bank text can steer a valid category that is approved without review. Tracked in sp1thas/pennyloom#77.
+- **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, or categorise by hand and rules only.
+- **No security headers yet** (CSP, frame options) beyond what Next.js sets by default.
+- **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
+- **Single process throttling and rate limits** reset when the app restarts.
+- **No encrypted backups yet.** Backup and restore are on the roadmap; until then copy `$TXN_HOME` yourself.
+
+## Reviewing this document
+
+Update it when a feature adds a data flow, a route outside the password, or a new thing that is sent to a model. The tests in `src/lib/__tests__` named after the issues above (`prompt-injection`, `mcp-tokens`, `upload-limits`, `regex-guard`, `csv-safe`, `http`, `auth`) are the executable half of this page.

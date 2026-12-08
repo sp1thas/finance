@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- `docs/threat-model.md`: assets, actors, trust boundaries, exactly what is sent to OpenRouter, each threat mapped to its mitigation and issue, the exposed-server checklist and honest residual risks.
 - AGPL-3.0 licence.
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
 - GitHub Actions: CI (typecheck, test, build, production `npm audit`) and CodeQL, with actions pinned by SHA.
