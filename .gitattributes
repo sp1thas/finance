@@ -1,0 +1,2 @@
+# Bank fixtures are byte-exact (CRLF, windows-1253, XLSX): never normalise their line endings.
+fixtures/statements/** -text
