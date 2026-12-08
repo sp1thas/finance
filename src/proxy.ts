@@ -8,6 +8,8 @@ const PUBLIC_PAGES = new Set(["/login", "/setup"]);
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/setup"]);
 /** The MCP endpoint is for non-browser clients and has its own bearer token. */
 const MCP_ENDPOINT = "/api/mcp";
+/** Container healthcheck: unauthenticated, answers only `{ ok }` (src/app/api/health/route.ts). */
+const HEALTH_ENDPOINT = "/api/health";
 
 function deny(request: NextRequest, status: number, message: string) {
   if (request.nextUrl.pathname.startsWith("/api/")) return NextResponse.json({ error: message }, { status });
@@ -27,6 +29,10 @@ export async function proxy(request: NextRequest) {
 async function guard(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname === MCP_ENDPOINT) return NextResponse.next();
+  // Only reads skip sign-in here; any other method on it goes through the normal checks below.
+  if (pathname === HEALTH_ENDPOINT && (request.method === "GET" || request.method === "HEAD")) {
+    return NextResponse.next();
+  }
 
   const origin = {
     origin: request.headers.get("origin"),

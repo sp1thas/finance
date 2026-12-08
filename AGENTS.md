@@ -4,7 +4,8 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 
 ## Non-negotiables
 
-- **CSV or XLSX in, CSV out.** One canonical export. Spreadsheets are flattened to CSV on upload (`src/lib/ingest/file-to-csv.ts`) before anything else touches them; no per-bank parsing code. No Beancount, no Fava, no `just`, no Docker pipeline. Do not reintroduce them.
+- **CSV or XLSX in, CSV out.** One canonical export. Spreadsheets are flattened to CSV on upload (`src/lib/ingest/file-to-csv.ts`) before anything else touches them; no per-bank parsing code. No Beancount, no Fava, no `just`. Do not reintroduce them.
+- **Docker is a packaging, not a pipeline.** The one supported image (`Dockerfile`, `docker-compose.yml`, published to `ghcr.io/sp1thas/pennyloom` from signed `v*` tags) runs the same app as `npm start`. Keep it non-root, working on a read-only root filesystem (writable only the `TXN_HOME` volume and tmpfs), with the healthcheck on `/api/health` (which reveals nothing beyond `{ ok }`) and compose publishing on `127.0.0.1`. No processing steps, sidecars or per-container data flow outside the app.
 - **Parsers are data, never code.** No bank-specific module, class, or config file. A parser is an LLM-authored prose prompt plus a JSON spec, versioned per account. If a bank needs special handling, it belongs in the spec or in user notes.
 - **Imports are deterministic.** Apply the stored spec. A model may author or repair a spec; it must not be in the row-by-row path of an import.
 - **Dedup is by id.** Every transaction has a ULID `id` and a `fingerprint` (account + date + amount + normalised description), unique per account. Never insert without both. Never silently drop a possible duplicate: insert it, flag it as a suspect, let the owner decide.
@@ -55,7 +56,7 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 - Every issue is delivered as a pull request: one issue, one branch, one PR whose description says `Closes #<issue>`. No direct pushes to `main`; the issue closes when the PR merges. Keep PRs small and scoped to their issue; split anything larger into more issues first.
 - A PR is ready when it has tests, updated docs, a CHANGELOG entry once one exists, and passing CI. Mention in the description which roadmap milestone it belongs to.
 - Open a PR for each issue you work on. Merge only after the owner approves it and CI is green; never merge on your own initiative.
-- If a roadmap item conflicts with a rule in this file (for example the Docker non-negotiable above), ask the owner, then change this file in the same change.
+- If a roadmap item conflicts with a rule in this file, ask the owner, then change this file in the same change.
 - Seeding issues from `ROADMAP.md` is done by a script kept outside this repo; it skips existing issues, so re-running is safe.
 
 ## Commands

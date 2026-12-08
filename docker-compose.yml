@@ -1,0 +1,34 @@
+# Pennyloom with Docker Compose: `docker compose up -d`, then open http://localhost:3000.
+# Published on 127.0.0.1 only. To reach it from other devices, put an HTTPS reverse proxy in
+# front instead of changing the bind address (see README, "Network exposure").
+services:
+  pennyloom:
+    image: ghcr.io/sp1thas/pennyloom:latest
+    # Build from this checkout instead of pulling: `docker compose up -d --build`.
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Optional. Can also be set later in Settings.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optional: an OpenAI-compatible endpoint instead of OpenRouter (docs/llm-endpoints.md).
+      # A server on the Docker host is http://host.docker.internal:<port>/v1 from inside the container
+      # (on Linux, also add `extra_hosts: ["host.docker.internal:host-gateway"]`).
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      # Optional: sets the sign-in password on first start (at least 12 characters).
+      PENNYLOOM_PASSWORD: ${PENNYLOOM_PASSWORD:-}
+    volumes:
+      - pennyloom-data:/data
+    # Hardening: nothing but the data volume and two tmpfs mounts is writable.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  pennyloom-data:
