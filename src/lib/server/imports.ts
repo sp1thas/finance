@@ -4,7 +4,7 @@ import { accounts, parsers, statements } from "@/db/schema";
 import { fileHash } from "@/lib/dedup";
 import { PublicError } from "@/lib/errors";
 import { importParsedRows, type ImportReport } from "@/lib/import";
-import { fileToCsv, type IngestResult } from "@/lib/ingest/file-to-csv";
+import { fileToCsv, type IngestOptions, type IngestResult } from "@/lib/ingest/file-to-csv";
 import { ulid } from "@/lib/ids";
 import { applyParserSpec, hasBlockingAnomalies, type Anomaly } from "@/lib/parser/apply";
 import { guessSpec } from "@/lib/parser/guess";
@@ -69,9 +69,9 @@ function guessPayload(raw: string) {
 }
 
 /** Converts the bytes to CSV, mapping unexpected library errors to one safe message. */
-export async function convertUpload(buffer: Buffer, filename: string): Promise<IngestResult> {
+export async function convertUpload(buffer: Buffer, filename: string, options: IngestOptions = {}): Promise<IngestResult> {
   try {
-    return await fileToCsv(buffer, filename);
+    return await fileToCsv(buffer, filename, options);
   } catch (error) {
     if (error instanceof PublicError) throw error;
     console.error("[import] could not read the uploaded file", error);
@@ -103,6 +103,10 @@ export function storeStatement(input: {
       alreadyImported: existing.status === "imported",
       accountId: existing.accountId,
       filename: existing.filename,
+      source: input.converted.source,
+      sheetName: input.converted.sheetName ?? null,
+      sheets: input.converted.sheets ?? [],
+      encoding: input.converted.encoding ?? null,
       ...payload,
       approvedParser: findApprovedParser(existing.accountId, guess.signature),
     };
@@ -130,6 +134,8 @@ export function storeStatement(input: {
     filename: statement.filename,
     source: input.converted.source,
     sheetName: input.converted.sheetName ?? null,
+    sheets: input.converted.sheets ?? [],
+    encoding: input.converted.encoding ?? null,
     ...payload,
     approvedParser: findApprovedParser(input.accountId, guess.signature),
   };
