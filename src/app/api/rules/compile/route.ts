@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { compileRulePrompt } from "@/lib/ai/tasks";
+import { compileRulePrompt, compileRuleRequest, type CompileRuleInput } from "@/lib/ai/tasks";
+import { preflight } from "@/lib/ai/preflight";
 import { testMatcher, describeMatcher } from "@/lib/rules/engine";
 import { accountLabel, loadAccounts, terminalCategories } from "@/lib/server/categories";
 import { ruleTargets } from "@/lib/server/rules";
@@ -9,6 +10,7 @@ const bodySchema = z.object({
   instruction: z.string().min(5).max(2000),
   categoryPath: z.string().optional(),
   model: z.string().optional(),
+  dryRun: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -17,12 +19,15 @@ export async function POST(request: Request) {
     const categories = terminalCategories();
     const paths = categories.map((category) => category.path);
 
-    const { draft, model } = await compileRulePrompt({
+    const input: CompileRuleInput = {
       instruction: body.instruction,
       categoryPaths: paths,
       accounts: loadAccounts().map((account) => ({ id: account.id, label: accountLabel(account) })),
       model: body.model,
-    });
+    };
+    if (body.dryRun) return json({ dryRun: true, preflight: await preflight([compileRuleRequest(input)]) });
+
+    const { draft, model } = await compileRulePrompt(input);
 
     const categoryPath = body.categoryPath || draft.categoryPath;
     if (!paths.includes(categoryPath)) {

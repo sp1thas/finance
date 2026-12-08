@@ -29,6 +29,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { ApiError, patchJson, postJson } from "@/lib/client";
+import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
 import { displayDate, money, percent, plural } from "@/lib/format";
 
@@ -89,6 +90,7 @@ export function ReviewQueue({
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(items[0]?.categoryPath ?? null);
   const [busy, setBusy] = useState<string | null>(null);
+  const preflight = useAiPreflight();
   const [error, setError] = useState<string | null>(null);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [proposalFor, setProposalFor] = useState<string | null>(null);
@@ -397,6 +399,7 @@ export function ReviewQueue({
 
   return (
     <div className="space-y-4">
+      {preflight.panel}
       {toast ? (
         <div className="flex items-center gap-2 rounded-lg border border-accent/25 bg-accent-dim/60 px-4 py-2.5 text-[13px] text-accent">
           <CheckCircle2 className="h-4 w-4" />
@@ -435,8 +438,20 @@ export function ReviewQueue({
             title={`Queue · ${queue.length}`}
             description="j / k to move, Enter to approve. Suggest runs your approved rules first, then the model."
             actions={
-              <Button size="sm" onClick={suggestBatch} disabled={busy !== null || !hasKey}>
-                {busy === "suggest" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+              <Button
+                size="sm"
+                onClick={() =>
+                  void preflight.ask({
+                    url: "/api/suggest",
+                    body: { ids: queue.slice(0, 25).map((item) => item.id) },
+                    label: "Suggest categories",
+                    onRun: () => void suggestBatch(),
+                    onError: setError,
+                  })
+                }
+                disabled={busy !== null || !hasKey || preflight.checking || queue.length === 0}
+              >
+                {busy === "suggest" || preflight.checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                 Suggest 25
               </Button>
             }
@@ -651,7 +666,19 @@ export function ReviewQueue({
                     {busy === "rule" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                     Save rule
                   </Button>
-                  <Button variant="secondary" size="sm" onClick={sharpen} disabled={busy !== null || !hasKey}>
+                  <Button variant="secondary" size="sm" onClick={() =>
+                      proposal && proposalFor
+                        ? void preflight.ask({
+                            url: "/api/rules/propose",
+                            body: { transactionId: proposalFor, categoryPath: proposal.categoryPath, mode: "ai" },
+                            label: "Sharpen with AI",
+                            onRun: () => void sharpen(),
+                            onError: setError,
+                          })
+                        : undefined
+                    }
+                    disabled={busy !== null || !hasKey || preflight.checking}
+                  >
                     {busy === "sharpen" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
                     Sharpen with AI
                   </Button>

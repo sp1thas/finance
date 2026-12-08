@@ -8,6 +8,8 @@ import { listModels } from "@/lib/ai/client";
 import { getSettings, resolveBaseUrl } from "@/lib/settings";
 import { isOpenRouter } from "@/lib/ai/endpoint";
 import { backupOverview } from "@/lib/server/backups";
+import { usageSummary } from "@/lib/server/usage";
+import { UsageCard } from "./usage-card";
 import { databasePath, dataHome } from "@/db";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,7 @@ export default async function SettingsPage() {
     .get()?.value;
 
   const backups = backupOverview();
+  const spend = usageSummary();
 
   return (
     <>
@@ -79,6 +82,13 @@ export default async function SettingsPage() {
           effectiveBaseUrl={baseUrl}
           openRouter={openRouter}
           modelsError={modelsError}
+        />
+
+        <UsageCard
+          allTime={spend.allTime}
+          thisMonth={spend.thisMonth}
+          monthToDateUsd={spend.monthToDateUsd}
+          capUsd={spend.capUsd}
         />
 
         <Card>

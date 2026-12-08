@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Sparkles, Wand2, X } from "lucide-react";
 import { Badge, Button, Textarea } from "@/components/ui/primitives";
 import { ApiError, postJson } from "@/lib/client";
+import { useAiPreflight } from "@/components/ai-preflight";
 import { plural } from "@/lib/format";
 export type Proposal = {
   promptText: string;
@@ -31,6 +32,7 @@ export function ProposalBar({
   const [busy, setBusy] = useState(false);
   const [improving, setImproving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const preflight = useAiPreflight();
 
   useEffect(() => {
     let cancelled = false;
@@ -85,6 +87,7 @@ export function ProposalBar({
 
   return (
     <div className="rounded-xl border border-accent/25 bg-accent-dim/20 px-4 py-3">
+      {preflight.panel}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-[12px] font-medium text-accent">
           <Sparkles className="h-3.5 w-3.5" />
@@ -132,8 +135,16 @@ export function ProposalBar({
           <Button
             size="sm"
             variant="ghost"
-            onClick={improve}
-            disabled={improving || busy}
+            onClick={() =>
+              void preflight.ask({
+                url: "/api/rules/improve",
+                body: { prompt, categoryPath: proposal.categoryPath },
+                label: "Improve prompt",
+                onRun: () => void improve(),
+                onError: setError,
+              })
+            }
+            disabled={improving || busy || preflight.checking}
             title="Rewrite this prompt using the ledger's taxonomy and rules"
           >
             {improving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}

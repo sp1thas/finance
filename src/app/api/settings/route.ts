@@ -24,6 +24,8 @@ const bodySchema = z.object({
   autoAccept: z.boolean().optional(),
   autoAcceptThreshold: z.number().min(0).max(1).optional(),
   reviewBatchSize: z.number().int().min(5).max(300).optional(),
+  /** USD per UTC calendar month; null removes the cap. */
+  monthlySpendCapUsd: z.number().min(0).max(100_000).nullable().optional(),
   models: z
     .object({
       parser: z.string().min(1),
@@ -74,7 +76,8 @@ export async function PATCH(request: Request) {
         ? { autoAcceptThreshold: body.autoAcceptThreshold }
         : {}),
       ...(body.reviewBatchSize !== undefined ? { reviewBatchSize: body.reviewBatchSize } : {}),
-      ...(body.models ? { models: { ...current.models, ...body.models } } : {}),
+      ...(body.monthlySpendCapUsd !== undefined ? { monthlySpendCapUsd: body.monthlySpendCapUsd } : {}),
+      ...(body.models ?{ models: { ...current.models, ...body.models } } : {}),
     });
     return json({ ...publicView(next), keyCleared: movesOrigin && body.apiKey === undefined && Boolean(current.apiKey) });
   } catch (error) {

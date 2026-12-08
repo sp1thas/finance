@@ -2,7 +2,8 @@ import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { rules, transactions } from "@/db/schema";
-import { categorizeBatch } from "@/lib/ai/tasks";
+import { categorizeBatch, categorizeRequest } from "@/lib/ai/tasks";
+import { preflight } from "@/lib/ai/preflight";
 import { modelFor, getSettings } from "@/lib/settings";
 import { vendorToken } from "@/lib/parser/normalize";
 import { firstMatchingRule } from "@/lib/rules/engine";
@@ -16,6 +17,8 @@ const bodySchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
   model: z.string().optional(),
   guidance: z.string().max(2000).optional(),
+  /** Answer with the estimate for the model calls this would make, and change nothing. */
+  dryRun: z.boolean().optional(),
 });
 
 const CHUNK = 20;
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     const remaining: typeof candidates = [];
     let ruleMatched = 0;
 
-    for (const row of candidates) {
+    const matches = candidates.map((row) => {
       const vendor = row.vendor ?? (vendorToken(row.counterparty || row.description) || null);
       const rule = firstMatchingRule(approvedRules, {
         description: row.description,
@@ -57,7 +60,37 @@ export async function POST(request: Request) {
         accountId: row.accountId,
         amountCents: row.amountCents,
       });
+      return { row, rule };
+    });
 
+    const categoryPaths = terminalCategories().map((category) => category.path);
+    const knownRules = approvedRules
+      .slice(0, 25)
+      .map((rule) => ({ prompt: rule.promptText, categoryPath: rule.categoryPath }));
+
+    if (body.dryRun) {
+      const unmatched = matches.filter((match) => !match.rule).map((match) => match.row);
+      const requests = [];
+      for (let start = 0; start < unmatched.length; start += CHUNK) {
+        requests.push(
+          categorizeRequest({
+            transactions: unmatched.slice(start, start + CHUNK).map((row, offset) => toRecord(row, start + offset)),
+            categoryPaths,
+            knownRules,
+            guidance: body.guidance,
+            model: body.model,
+          }),
+        );
+      }
+      return json({
+        dryRun: true,
+        ruleMatched: candidates.length - unmatched.length,
+        toModel: unmatched.length,
+        preflight: await preflight(requests),
+      });
+    }
+
+    for (const { row, rule } of matches) {
       if (!rule) {
         remaining.push(row);
         continue;
@@ -90,24 +123,12 @@ export async function POST(request: Request) {
         .run();
     }
 
-    const categoryPaths = terminalCategories().map((category) => category.path);
-    const knownRules = approvedRules
-      .slice(0, 25)
-      .map((rule) => ({ prompt: rule.promptText, categoryPath: rule.categoryPath }));
-
     const byIndex = new Map<number, string>();
     const vendorByTransaction = new Map<string, string | null>();
     const records = remaining.map((row, index) => {
       byIndex.set(index, row.id);
       vendorByTransaction.set(row.id, row.vendor ?? (vendorToken(row.counterparty || row.description) || null));
-      return {
-        index,
-        date: row.postedAt,
-        amount: Math.abs(row.amountCents) / 100,
-        currency: row.currency,
-        description: row.description,
-        counterparty: row.counterparty ?? "",
-      };
+      return toRecord(row, index);
     });
 
     let model = body.model ?? modelFor("categorize");
@@ -181,6 +202,21 @@ export async function POST(request: Request) {
   } catch (error) {
     return fail(error);
   }
+}
+
+/** The fields of one transaction that the categoriser sees. */
+function toRecord(
+  row: { postedAt: string; amountCents: number; currency: string; description: string; counterparty: string | null },
+  index: number,
+) {
+  return {
+    index,
+    date: row.postedAt,
+    amount: Math.abs(row.amountCents) / 100,
+    currency: row.currency,
+    description: row.description,
+    counterparty: row.counterparty ?? "",
+  };
 }
 
 /** True when the owner already approved another transaction of this vendor under this category. */

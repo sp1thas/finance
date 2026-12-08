@@ -38,6 +38,10 @@ export function getSettings(): Settings {
       typeof values.reviewBatchSize === "number"
         ? values.reviewBatchSize
         : DEFAULT_SETTINGS.reviewBatchSize,
+    monthlySpendCapUsd:
+      typeof values.monthlySpendCapUsd === "number" && values.monthlySpendCapUsd >= 0
+        ? values.monthlySpendCapUsd
+        : DEFAULT_SETTINGS.monthlySpendCapUsd,
   };
 }
 

@@ -2,7 +2,8 @@ import { inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { transactions } from "@/db/schema";
-import { proposeRuleFromExamples } from "@/lib/ai/tasks";
+import { proposeRuleFromExamples, proposeRuleRequest, type ProposeRuleInput } from "@/lib/ai/tasks";
+import { preflight } from "@/lib/ai/preflight";
 import { testMatcher } from "@/lib/rules/engine";
 import { localRuleProposal, type RuleProposal } from "@/lib/rules/propose";
 import { ruleTargets } from "@/lib/server/rules";
@@ -14,6 +15,8 @@ const bodySchema = z.object({
   categoryPath: z.string().min(3),
   mode: z.enum(["local", "ai"]).default("local"),
   model: z.string().optional(),
+  /** With mode "ai": answer with the estimate for the model call, and change nothing. */
+  dryRun: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -31,18 +34,20 @@ export async function POST(request: Request) {
     let warning: string | null = null;
 
     if (body.mode === "ai") {
+      const input: ProposeRuleInput = {
+        categoryPath: body.categoryPath,
+        examples: rows.slice(0, 12).map((row) => ({
+          description: row.description,
+          counterparty: row.counterparty ?? "",
+          vendor: row.vendor,
+          amount: Math.abs(row.amountCents) / 100,
+        })),
+        existingRules: [],
+        model: body.model,
+      };
+      if (body.dryRun) return json({ dryRun: true, preflight: await preflight([proposeRuleRequest(input)]) });
       try {
-        const result = await proposeRuleFromExamples({
-          categoryPath: body.categoryPath,
-          examples: rows.slice(0, 12).map((row) => ({
-            description: row.description,
-            counterparty: row.counterparty ?? "",
-            vendor: row.vendor,
-            amount: Math.abs(row.amountCents) / 100,
-          })),
-          existingRules: [],
-          model: body.model,
-        });
+        const result = await proposeRuleFromExamples(input);
         proposal = {
           promptText: result.proposal.promptText,
           matcher: result.proposal.matcher,

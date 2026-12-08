@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chatJson } from "./client";
+import { chatJson, type ChatJsonArgs } from "./client";
 import { parserSpecSchema, type ParserSpec } from "@/lib/parser/spec";
 import { ruleMatcherSchema, type RuleMatcher } from "@/lib/rules/engine";
 
@@ -31,7 +31,7 @@ export const parserDraftSchema = z.object({
 
 export type ParserDraft = z.infer<typeof parserDraftSchema>;
 
-export async function generateParserDraft(input: {
+export type ParserDraftInput = {
   account: { org: string; person: string; type: string; currency: string };
   header: string[];
   rows: string[][];
@@ -39,9 +39,12 @@ export async function generateParserDraft(input: {
   userNotes: string;
   heuristic: ParserSpec;
   model?: string;
-}): Promise<{ draft: ParserDraft; model: string }> {
+};
+
+/** The exact request generateParserDraft sends; also used for estimates. */
+export function parserDraftRequest(input: ParserDraftInput): ChatJsonArgs<ParserDraft> {
   const compactRows = input.rows.slice(0, 25).map((row) => row.map((cell) => cell.slice(0, 120)));
-  const result = await chatJson({
+  return {
     task: "parser",
     model: input.model,
     system: PARSER_SYSTEM,
@@ -57,10 +60,14 @@ export async function generateParserDraft(input: {
       null,
       2,
     ),
-    schema: parserDraftSchema,
+    schema: parserDraftSchema as z.ZodType<ParserDraft>,
     temperature: 0.05,
     maxTokens: 2500,
-  });
+  };
+}
+
+export async function generateParserDraft(input: ParserDraftInput): Promise<{ draft: ParserDraft; model: string }> {
+  const result = await chatJson(parserDraftRequest(input));
 
   const warnings = [...result.data.warnings];
   const headerLower = input.header.map((cell) => cell.trim().toLowerCase());
@@ -123,12 +130,9 @@ export type NormalizedSuggestion = {
   valid: boolean;
 };
 
-export async function categorizeBatch(input: CategorizeInput): Promise<{
-  suggestions: NormalizedSuggestion[];
-  model: string;
-}> {
-  const byLower = new Map(input.categoryPaths.map((path) => [path.toLowerCase(), path]));
-  const result = await chatJson({
+/** The exact request categorizeBatch sends; also used for estimates. */
+export function categorizeRequest(input: CategorizeInput): ChatJsonArgs<z.infer<typeof suggestionSchema>> {
+  return {
     task: "categorize",
     model: input.model,
     system: CATEGORIZE_SYSTEM,
@@ -145,7 +149,15 @@ export async function categorizeBatch(input: CategorizeInput): Promise<{
     schema: suggestionSchema,
     temperature: 0.1,
     maxTokens: 3000,
-  });
+  };
+}
+
+export async function categorizeBatch(input: CategorizeInput): Promise<{
+  suggestions: NormalizedSuggestion[];
+  model: string;
+}> {
+  const byLower = new Map(input.categoryPaths.map((path) => [path.toLowerCase(), path]));
+  const result = await chatJson(categorizeRequest(input));
 
   const suggestions = result.data.suggestions.map((suggestion) => {
     const canonical = byLower.get(suggestion.categoryPath.trim().toLowerCase());
@@ -183,13 +195,16 @@ export const ruleDraftSchema = z.object({
 
 export type RuleDraft = z.infer<typeof ruleDraftSchema>;
 
-export async function compileRulePrompt(input: {
+export type CompileRuleInput = {
   instruction: string;
   categoryPaths: string[];
   accounts: { id: string; label: string }[];
   model?: string;
-}): Promise<{ draft: RuleDraft; model: string }> {
-  const result = await chatJson({
+};
+
+/** The exact request compileRulePrompt sends; also used for estimates. */
+export function compileRuleRequest(input: CompileRuleInput): ChatJsonArgs<RuleDraft> {
+  return {
     task: "rule",
     model: input.model,
     system: RULE_SYSTEM,
@@ -202,10 +217,14 @@ export async function compileRulePrompt(input: {
       null,
       2,
     ),
-    schema: ruleDraftSchema,
+    schema: ruleDraftSchema as z.ZodType<RuleDraft>,
     temperature: 0.05,
     maxTokens: 1200,
-  });
+  };
+}
+
+export async function compileRulePrompt(input: CompileRuleInput): Promise<{ draft: RuleDraft; model: string }> {
+  const result = await chatJson(compileRuleRequest(input));
   return { draft: result.data, model: result.model };
 }
 
@@ -215,13 +234,18 @@ export const ruleProposalSchema = z.object({
   rationale: z.string().default(""),
 });
 
-export async function proposeRuleFromExamples(input: {
+export type ProposeRuleInput = {
   categoryPath: string;
   examples: { description: string; counterparty: string; vendor: string | null; amount: number }[];
   existingRules: { prompt: string; categoryPath: string }[];
   model?: string;
-}): Promise<{ proposal: z.infer<typeof ruleProposalSchema>; model: string }> {
-  const result = await chatJson({
+};
+
+type RuleProposalDraft = z.infer<typeof ruleProposalSchema>;
+
+/** The exact request proposeRuleFromExamples sends; also used for estimates. */
+export function proposeRuleRequest(input: ProposeRuleInput): ChatJsonArgs<RuleProposalDraft> {
+  return {
     task: "rule",
     model: input.model,
     system: `${RULE_SYSTEM}
@@ -236,10 +260,14 @@ example, without catching unrelated merchants. If the examples disagree with eac
       null,
       2,
     ),
-    schema: ruleProposalSchema,
+    schema: ruleProposalSchema as z.ZodType<RuleProposalDraft>,
     temperature: 0.05,
     maxTokens: 1200,
-  });
+  };
+}
+
+export async function proposeRuleFromExamples(input: ProposeRuleInput): Promise<{ proposal: RuleProposalDraft; model: string }> {
+  const result = await chatJson(proposeRuleRequest(input));
   return { proposal: result.data, model: result.model };
 }
 
@@ -263,15 +291,20 @@ export const improvedRuleSchema = z.object({
   notes: z.array(z.string()).max(6).default([]),
 });
 
-export async function improveRulePrompt(input: {
+export type ImproveRuleInput = {
   prompt: string;
   categoryPath?: string;
   categories: string[];
   accounts: { id: string; label: string }[];
   existingRules: { prompt: string; categoryPath: string }[];
   model?: string;
-}): Promise<{ prompt: string; notes: string[]; model: string }> {
-  const result = await chatJson({
+};
+
+type ImprovedRule = z.infer<typeof improvedRuleSchema>;
+
+/** The exact request improveRulePrompt sends; also used for estimates. */
+export function improveRuleRequest(input: ImproveRuleInput): ChatJsonArgs<ImprovedRule> {
+  return {
     task: "rule",
     model: input.model,
     system: IMPROVE_SYSTEM,
@@ -286,9 +319,13 @@ export async function improveRulePrompt(input: {
       null,
       2,
     ),
-    schema: improvedRuleSchema,
+    schema: improvedRuleSchema as z.ZodType<ImprovedRule>,
     temperature: 0.2,
     maxTokens: 700,
-  });
+  };
+}
+
+export async function improveRulePrompt(input: ImproveRuleInput): Promise<{ prompt: string; notes: string[]; model: string }> {
+  const result = await chatJson(improveRuleRequest(input));
   return { prompt: result.data.prompt, notes: result.data.notes, model: result.model };
 }
