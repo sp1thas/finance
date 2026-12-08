@@ -23,6 +23,16 @@ npm run build
 
 All three must pass.
 
+### Writing tests
+
+Tests live in `src/lib/__tests__/` (vitest). Shared helpers are in `src/lib/__tests__/helpers.ts`:
+
+- `useTempHome(name)` points `TXN_HOME` at a fresh temp folder; call it in `beforeAll` before importing anything that touches `@/db`, so every file gets its own SQLite database.
+- `jsonRequest(method, path, body)` builds a same-origin request for calling a route handler directly; `routeParams({ id })` builds the `params` argument of dynamic routes.
+- `mockOpenRouter(reply)` replaces `fetch` with a fake OpenRouter. Never call a real model: `src/test-setup.ts` makes any unstubbed `fetch` throw.
+
+Route handlers are called directly; sign-in and same-origin checks live in `src/proxy.ts` and are tested there.
+
 ## Workflow
 
 - **One issue, one pull request.** Start from an issue (open one if none exists) and say `Closes #<issue>` in the pull request description. Keep it small and scoped to that issue; split anything larger into more issues first.
