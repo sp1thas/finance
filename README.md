@@ -12,7 +12,7 @@ Local-first app that turns bank statements — **CSV or Excel** — into one cat
 
 ## Quick start
 
-Requires Node 20.9 or newer (22 LTS recommended) and no database server.
+Requires Node 22 or newer and no database server.
 
 ```bash
 npm install
