@@ -68,7 +68,7 @@ type Analysis = {
     notes: string[];
     sampleRows: string[][];
   };
-  approvedParser: { id: string; version: number; prompt: string; spec: unknown } | null;
+  approvedParser: { id: string; version: number; prompt: string; spec: unknown; imported?: boolean } | null;
 };
 
 type ImportResult = {
@@ -505,7 +505,9 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 description="The prose is the source of truth. The JSON below it is what runs."
                 actions={
                   analysis.approvedParser ? (
-                    <Badge tone="accent">Reused v{analysis.approvedParser.version}</Badge>
+                    <Badge tone="accent">
+                      {analysis.approvedParser.imported ? "Imported parser" : "Reused"} v{analysis.approvedParser.version}
+                    </Badge>
                   ) : (
                     <Badge tone={analysis.guess.confidence === "high" ? "info" : "warn"}>
                       {analysis.guess.confidence} guess

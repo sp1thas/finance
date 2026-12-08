@@ -97,6 +97,10 @@ CSV text is decoded as UTF-8 when it is valid UTF-8 and as windows-1253 otherwis
 
 `src/lib/parser/guess.ts` is the bootstrap: it detects the delimiter, header, columns (Greek and English headers), date format and decimal convention without a model. The LLM refines that guess rather than starting from nothing.
 
+### Sharing parsers
+
+**Parsers → Export** downloads a parser as a small JSON file (`GET /api/parsers/:id/export`) holding the prompt and the spec only: no sample header, header signature, notes, model, ids or account details. Values seen in the account's statements (every cell outside the header row, including any preamble above it), header cells the spec does not use, IBANs, account-number-like digit runs and the names you entered are replaced in the prompt, so read the file before sharing it. **Import a parser file** (`POST /api/parsers/import`) adds one to an account as a draft after checking it: at most 64 KB, JSON only, the right `format` and `version`, a spec that passes `parserSpecSchema`, and any `pattern`/`regex` value through the rule regex guard; anything else is rejected with a message and nothing is stored. The import wizard offers an imported parser when it reads the uploaded file cleanly, and importing with it approves a version for that account. Community parsers, their format and a privacy checklist live in [`parsers/`](parsers/README.md).
+
 ## Dedup
 
 - `fingerprint = sha256(account | date | amount | normalised description)` — unique per account, enforced by an index.

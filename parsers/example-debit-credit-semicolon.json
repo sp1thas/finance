@@ -1,0 +1,26 @@
+{
+  "format": "pennyloom-parser",
+  "version": 1,
+  "name": "Example savings account, debit and credit columns (synthetic)",
+  "prompt": "Semicolon-separated CSV. The header sits on row 1, and data starts on row 2. The movement date is the \"Booking Date\" column, printed as DD/MM/YYYY. Amounts are split across \"Debit\" (money out, made negative) and \"Credit\" (money in), both with a decimal comma and no thousands separator; a row fills one of the two. The narration is \"Details\". Footers, totals and blank rows are skipped; each remaining row is one transaction.",
+  "spec": {
+    "delimiter": ";",
+    "quoteChar": "\"",
+    "headerRow": 0,
+    "dataStartRow": 1,
+    "stopOnEmptyRow": false,
+    "columns": {
+      "date": "Booking Date",
+      "description": "Details",
+      "debit": "Debit",
+      "credit": "Credit"
+    },
+    "dateFormat": "DD/MM/YYYY",
+    "decimalFormat": "comma",
+    "thousandsSeparator": "none",
+    "signConvention": "as-is",
+    "debitIsNegative": true,
+    "feeHandling": "ignore",
+    "currency": "EUR"
+  }
+}
