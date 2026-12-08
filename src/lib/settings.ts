@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { settings } from "@/db/schema";
@@ -62,37 +61,4 @@ export function resolveApiKey(): string {
 
 export function modelFor(task: ModelTask): string {
   return getSettings().models[task] ?? DEFAULT_MODELS[task];
-}
-
-const MCP_TOKEN_KEY = "mcpToken";
-
-/** Bearer token for the MCP endpoint, generated on first use. */
-export function getMcpToken(): string {
-  const db = getDb();
-  const row = db.select().from(settings).where(eq(settings.key, MCP_TOKEN_KEY)).get();
-  if (row) {
-    try {
-      const value = JSON.parse(row.value);
-      if (typeof value === "string" && value) return value;
-    } catch {
-      if (row.value) return row.value;
-    }
-  }
-  return rotateMcpToken();
-}
-
-export function rotateMcpToken(): string {
-  const db = getDb();
-  const token = randomUUID();
-  const now = new Date().toISOString();
-  const existing = db.select().from(settings).where(eq(settings.key, MCP_TOKEN_KEY)).get();
-  if (existing) {
-    db.update(settings)
-      .set({ value: JSON.stringify(token), updatedAt: now })
-      .where(eq(settings.key, MCP_TOKEN_KEY))
-      .run();
-  } else {
-    db.insert(settings).values({ key: MCP_TOKEN_KEY, value: JSON.stringify(token), updatedAt: now }).run();
-  }
-  return token;
 }

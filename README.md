@@ -60,7 +60,7 @@ This is what makes cross-account analytics honest: a top-up from checking into R
 
 `/context` holds the facts the transactions cannot tell: where the household lives, when its tax year starts, what housing costs, its goals and targets, each earner's employment and pay, and a **monthly cap per category** compared against actuals. People come from the accounts table — a family member without an account has no card yet.
 
-The same data is exposed over MCP at `/api/mcp` (streamable HTTP, bearer token generated on the Context page and rotatable there). The surface is deliberately **read-only**:
+The same data is exposed over MCP at `/api/mcp` (streamable HTTP). On the Context page create one named, read-only bearer token per client and revoke any of them individually; tokens are stored only as SHA-256 hashes and shown once, each shows when it was last used, calls are rate limited per token (120 a minute, `PENNYLOOM_MCP_RATE_LIMIT` to change) and the last ones are listed there, without their arguments. The surface is deliberately **read-only**:
 
 - `get_context`, `list_accounts`, `list_categories`
 - `query_transactions`, `summarize_spending`, `budget_status`
