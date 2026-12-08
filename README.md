@@ -124,7 +124,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | --- | --- |
 | `npm run dev` | dev server |
 | `npm run build` / `npm start` | production build and server |
-| `npm test` | vitest: value parsing, spec guessing, spec application, dedup, duplicates, transfers, analytics, context, headers, ingest, synthetic bank fixtures |
+| `npm test` | vitest: parser, values, dedup, rules engine, import, every API route (including sign-in, session and same-origin behaviour), MCP auth, tools, resources and prompts, export, AI tasks against a mocked OpenRouter, transfers, analytics, context, ingest, synthetic bank fixtures. Tests never touch the network. |
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
 | `npm run typecheck` | `tsc --noEmit` |
 
