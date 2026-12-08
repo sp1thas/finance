@@ -15,6 +15,7 @@ import {
   LogOut,
   Settings2,
   Upload,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { postJson } from "@/lib/client";
@@ -23,6 +24,7 @@ const NAV = [
   { href: "/", label: "Overview", icon: LayoutGrid },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/import", label: "Import", icon: Upload },
+  { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/review", label: "Review", icon: CheckCircle2 },
   { href: "/transactions", label: "Transactions", icon: ListFilter },
   { href: "/transfers", label: "Transfers", icon: ArrowLeftRight },
@@ -108,7 +110,7 @@ export function Sidebar({ uncategorized }: { uncategorized: number }) {
             Sign out
           </button>
           <div className="rounded-lg border border-line bg-panel px-3 py-2 text-[11px] leading-relaxed text-faint">
-            Local-first. SQLite on this machine, OpenRouter for the model.
+            Local-first. SQLite on this machine, OpenRouter or a local model.
           </div>
         </div>
       </div>

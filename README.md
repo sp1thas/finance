@@ -24,7 +24,9 @@ Then open **Settings**, paste an OpenRouter key, and pick a model per task. Pars
 
 Default models are `openai/gpt-4o-mini` for all three tasks. Any OpenRouter model id works; the picker lists the live catalogue with prices.
 
-Every request carries OpenRouter app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
+**Local models.** OpenRouter is only the default. Any OpenAI-compatible server works, so Ollama (`http://localhost:11434/v1`) or LM Studio (`http://localhost:1234/v1`) keeps every request on your machine: set **Settings → Model endpoint → Base URL** (or `LLM_BASE_URL`). A local endpoint needs no key, and costs show as unknown. Only `http(s)` URLs without credentials are accepted. See [docs/llm-endpoints.md](docs/llm-endpoints.md).
+
+Every request to OpenRouter carries app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
 
 ## Docker
 
@@ -35,7 +37,7 @@ docker compose pull && docker compose up -d     # the published image
 docker compose up -d --build                    # or build from this checkout
 ```
 
-Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSWORD` (and optionally `OPENROUTER_API_KEY`) in a `.env` file next to the compose file before the first start.
+Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSWORD` (and optionally `OPENROUTER_API_KEY`, or `LLM_BASE_URL`/`LLM_API_KEY` for a local model server) in a `.env` file next to the compose file before the first start. From inside the container, a model server on the Docker host is `http://host.docker.internal:<port>/v1`, not `localhost`. **Load demo data** works in the image too, because the synthetic fixtures are bundled.
 
 - **Data** lives on the named volume `pennyloom-data`, mounted at `/data` (`TXN_HOME`). It survives `docker compose down`, upgrades and rebuilds; `docker compose down -v` deletes it.
 - **Loopback only.** The port is published on `127.0.0.1:3000`. Inside the container the server listens on all interfaces, which is only reachable through that mapping. To use it from other devices, put an HTTPS reverse proxy in front (see [Network exposure](#network-exposure)) rather than publishing `0.0.0.0`.
@@ -67,6 +69,14 @@ Do not copy `db.sqlite` by hand while the app runs (WAL mode makes that unsafe).
 - A database written by a newer Pennyloom is refused with a clear message instead of being opened.
 
 Details in [docs/backup.md](docs/backup.md).
+
+## Demo data and first run
+
+From a clean database the Overview shows a **Getting started** checklist (create an account, set an API key or a local model endpoint, import your first statement) that ticks itself from what is actually in the ledger; demo data does not count towards it.
+
+**Load demo data** (on the Overview, on Accounts and on Import while there are no accounts) imports the synthetic statements in `fixtures/statements/` through the same upload and import code as a real file: guessed spec, approved parser per account, dedup, duplicate suspects. It needs no API key and makes no network call. The demo rows arrive pre-categorised as **suggestions** (source `demo`) for you to approve in Review, and the two internal transfers wait on the Transfers page; no rule is created. Demo accounts and statements carry a **Demo** badge (and `(demo)` in account labels).
+
+**Remove demo data** (with a confirmation) deletes the demo accounts, statements and transactions together with their transfer pairs and decisions, and nothing else. A demo account that also holds a statement you uploaded yourself is kept, with that statement, and is no longer marked as demo. The API is `POST /api/demo` and `DELETE /api/demo`, behind the sign-in.
 
 ## How parsing works
 

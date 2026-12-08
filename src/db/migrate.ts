@@ -271,6 +271,13 @@ CREATE TABLE mcp_audit (
 CREATE INDEX mcp_audit_at ON mcp_audit (at);
 `,
   },
+  {
+    version: 7,
+    sql: `
+ALTER TABLE accounts ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE statements ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];
 
 /** The schema version this build of the code expects (`PRAGMA user_version`). */

@@ -673,7 +673,7 @@ export function ReviewQueue({
           <div className="flex items-center justify-between rounded-lg border border-line bg-panel/60 px-4 py-2.5 text-[12px] text-faint">
             <span className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" />
-              {hasKey ? "AI suggestions use your chosen categorizer model." : "Add an OpenRouter key to get AI suggestions."}
+              {hasKey ? "AI suggestions use your chosen categorizer model." : "Add an API key or a local model endpoint in Settings to get AI suggestions."}
             </span>
             <a href="/transactions" className="inline-flex items-center gap-1 text-muted hover:text-ink">
               All transactions <ArrowRight className="h-3 w-3" />

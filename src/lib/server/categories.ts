@@ -32,8 +32,8 @@ export function loadAccounts(): AccountRow[] {
   return getDb().select().from(accounts).orderBy(accounts.org, accounts.person, accounts.type).all();
 }
 
-export function accountLabel(account: AccountRow): string {
-  return `${account.org} · ${account.person} · ${account.type}`;
+export function accountLabel(account: Pick<AccountRow, "org" | "person" | "type"> & { isDemo?: boolean }): string {
+  return `${account.org} · ${account.person} · ${account.type}${account.isDemo ? " (demo)" : ""}`;
 }
 
 export function loadAccountMap(): Map<string, AccountRow> {

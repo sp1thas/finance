@@ -13,6 +13,11 @@ services:
     environment:
       # Optional. Can also be set later in Settings.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Optional: an OpenAI-compatible endpoint instead of OpenRouter (docs/llm-endpoints.md).
+      # A server on the Docker host is http://host.docker.internal:<port>/v1 from inside the container
+      # (on Linux, also add `extra_hosts: ["host.docker.internal:host-gateway"]`).
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
       # Optional: sets the sign-in password on first start (at least 12 characters).
       PENNYLOOM_PASSWORD: ${PENNYLOOM_PASSWORD:-}
     volumes:
