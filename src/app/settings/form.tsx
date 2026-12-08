@@ -5,8 +5,22 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/components/ui/primitives";
 import { ApiError, patchJson } from "@/lib/client";
-import { TASK_LABELS, type ModelTask } from "@/lib/config";
+import { MODEL_TASKS, type ModelTask } from "@/lib/config";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { ENDPOINT_PRESETS, OPENROUTER_BASE_URL } from "@/lib/ai/endpoint";
+
+const TASK_TITLES: Record<ModelTask, MessageKey<"settings">> = {
+  parser: "task.parser",
+  categorize: "task.categorize",
+  rule: "task.rule",
+};
+
+const TASK_DESCRIPTIONS: Record<ModelTask, MessageKey<"settings">> = {
+  parser: "task.parser.description",
+  categorize: "task.categorize.description",
+  rule: "task.rule.description",
+};
 
 export type SettingsState = {
   models: Record<ModelTask, string>;
@@ -36,6 +50,9 @@ export function SettingsForm({
   openRouter: boolean;
 }) {
   const router = useRouter();
+  const t = useT("settings");
+  const tc = useT("common");
+  const { percent: fmtPercent } = useFormat();
   const [settings, setSettings] = useState(initial);
   const [keyDraft, setKeyDraft] = useState("");
   const [baseUrlDraft, setBaseUrlDraft] = useState(initial.baseUrl || effectiveBaseUrl);
@@ -56,14 +73,14 @@ export function SettingsForm({
       setSettings({ ...response.settings, apiKey: response.settings.apiKey });
       setNotice(
         response.keyCleared
-          ? "The endpoint moved to another server, so the stored API key was cleared. Add the key for the new endpoint if it needs one."
+          ? t("keyCleared")
           : null,
       );
       setSaved(true);
       window.setTimeout(() => setSaved(false), 2500);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save settings");
+      setError(caught instanceof ApiError ? caught.message : t("saveFailed"));
     } finally {
       setBusy(null);
     }
@@ -71,7 +88,7 @@ export function SettingsForm({
 
   const saveKey = async () => {
     if (keyDraft.trim().length < (openRouter ? 10 : 1)) {
-      setError(openRouter ? "That does not look like an OpenRouter key" : "Enter a key, or leave it empty if the server needs none");
+      setError(openRouter ? t("badOpenRouterKey") : t("enterKey"));
       return;
     }
     await save({ apiKey: keyDraft.trim() });
@@ -79,10 +96,13 @@ export function SettingsForm({
   };
 
   const priceLabel = (model: (typeof models)[number]) => {
-    if (model.promptPrice === null || model.completionPrice === null) return "Pricing unknown";
+    if (model.promptPrice === null || model.completionPrice === null) return t("pricingUnknown");
     if (!model.promptPrice) return null;
     const perMillion = (value: number) => `$${(value * 1_000_000).toFixed(2)}`;
-    return `${perMillion(model.promptPrice)} in / ${perMillion(model.completionPrice)} out per M`;
+    return t("pricePerMillion", {
+      input: perMillion(model.promptPrice),
+      output: perMillion(model.completionPrice),
+    });
   };
 
   const saveEndpoint = (value: string) => {
@@ -105,20 +125,20 @@ export function SettingsForm({
       ) : null}
       {saved ? (
         <div className="flex items-center gap-2 rounded-lg border border-accent/25 bg-accent-dim/50 px-4 py-2.5 text-[13px] text-accent">
-          <Check className="h-4 w-4" /> Saved
+          <Check className="h-4 w-4" /> {tc("saved")}
         </div>
       ) : null}
 
       <Card>
         <CardHeader
-          title="Model endpoint"
-          description="Any OpenAI-compatible server. OpenRouter is the default; point this at Ollama or LM Studio to keep every request on your machine."
-          actions={<Badge tone={openRouter ? "neutral" : "accent"}>{openRouter ? "OpenRouter" : "custom endpoint"}</Badge>}
+          title={t("endpointTitle")}
+          description={t("endpointDescription")}
+          actions={<Badge tone={openRouter ? "neutral" : "accent"}>{openRouter ? "OpenRouter" : t("customEndpoint")}</Badge>}
         />
         <CardBody className="space-y-3">
           <Field
-            label="Base URL"
-            hint="The part before /chat/completions, e.g. http://localhost:11434/v1. Only http and https; no credentials in the URL. Changing the server clears the stored key."
+            label={t("baseUrl")}
+            hint={t("baseUrlHint")}
           >
             <div className="flex gap-2">
               <Input
@@ -132,7 +152,7 @@ export function SettingsForm({
               />
               <Button variant="primary" onClick={() => saveEndpoint(baseUrlDraft)} disabled={busy !== null}>
                 {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Save endpoint
+                {t("saveEndpoint")}
               </Button>
             </div>
           </Field>
@@ -150,31 +170,35 @@ export function SettingsForm({
             ))}
           </div>
           <p className="text-[11px] leading-relaxed text-faint">
-            In use: <code className="text-muted">{effectiveBaseUrl}</code>.{" "}
-            {openRouter
-              ? "Requests go to OpenRouter and the upstream provider of the model you pick."
-              : "Requests go only to this server. A local server usually needs no key, and reports no prices, so cost shows as unknown."}
+            {t.rich("inUse", { url: <code className="text-muted">{effectiveBaseUrl}</code> })}{" "}
+            {openRouter ? t("requestsOpenRouter") : t("requestsLocal")}
           </p>
         </CardBody>
       </Card>
 
       <Card>
         <CardHeader
-          title={openRouter ? "OpenRouter" : "Key and models"}
+          title={openRouter ? "OpenRouter" : t("keyAndModels")}
           description={
             openRouter
-              ? "One key, three model choices. The key is stored locally in SQLite; the environment variable is used as a fallback."
-              : "The key is optional for a local server. Model ids are whatever the server serves, e.g. llama3.1:8b on Ollama."
+              ? t("keyDescriptionOpenRouter")
+              : t("keyDescriptionLocal")
           }
           actions={<Badge tone={settings.apiKey === "configured" || envKey || !openRouter ? "accent" : "warn"}>
-            {settings.apiKey === "configured" ? "key in settings" : envKey ? "key in environment" : openRouter ? "no key" : "no key needed"}
+            {settings.apiKey === "configured"
+              ? t("keyInSettings")
+              : envKey
+                ? t("keyInEnvironment")
+                : openRouter
+                  ? t("noKey")
+                  : t("noKeyNeeded")}
           </Badge>}
         />
         <CardBody className="space-y-4">
           {openRouter ? (
             <Field
-              label="App name"
-              hint="Sent as X-OpenRouter-Title, so this app is attributed in OpenRouter's analytics and rankings."
+              label={t("appName")}
+              hint={t("appNameHint")}
             >
               <Input
                 value={settings.appName}
@@ -186,8 +210,8 @@ export function SettingsForm({
           ) : null}
 
           <Field
-            label="API key"
-            hint={openRouter ? "Get one at openrouter.ai/keys. Leave blank to keep the current key." : "Optional. Only sent to the endpoint above."}
+            label={t("apiKey")}
+            hint={openRouter ? t("apiKeyHintOpenRouter") : t("apiKeyHintLocal")}
           >
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -196,21 +220,22 @@ export function SettingsForm({
                   type="password"
                   value={keyDraft}
                   onChange={(event) => setKeyDraft(event.target.value)}
-                  placeholder={settings.apiKey === "configured" ? "•••••••••••••••• (configured)" : openRouter ? "sk-or-v1-…" : "(none)"}
+                  placeholder={settings.apiKey === "configured" ? t("keyConfigured") : openRouter ? "sk-or-v1-…" : t("keyNone")}
                   className="pl-8"
                   autoComplete="off"
                 />
               </div>
               <Button variant="primary" onClick={saveKey} disabled={busy !== null}>
                 {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Save key
+                {t("saveKey")}
               </Button>
               {settings.apiKey === "configured" ? (
                 <Button
                   variant="ghost"
                   onClick={() => void save({ apiKey: "" })}
                   disabled={busy !== null}
-                  title="Clear the stored key"
+                  title={t("clearKey")}
+                  aria-label={t("clearKey")}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -221,17 +246,17 @@ export function SettingsForm({
           {modelsError ? (
             <div className="flex items-start gap-2 rounded-lg border border-warn/25 bg-warn-dim/40 px-3 py-2 text-[12px] text-warn">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>Model catalogue unavailable: {modelsError}. You can still type a model id by hand.</span>
+              <span>{t("catalogueUnavailable", { error: modelsError })}</span>
             </div>
           ) : null}
 
           <div className="space-y-4">
-            {(Object.keys(TASK_LABELS) as ModelTask[]).map((task) => (
+            {MODEL_TASKS.map((task) => (
               <div key={task} className="rounded-lg border border-line bg-panel2/30 p-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <div>
-                    <div className="text-[12.5px] font-medium text-ink">{TASK_LABELS[task].title}</div>
-                    <div className="text-[11px] text-faint">{TASK_LABELS[task].description}</div>
+                    <div className="text-[12.5px] font-medium text-ink">{t(TASK_TITLES[task])}</div>
+                    <div className="text-[11px] text-faint">{t(TASK_DESCRIPTIONS[task])}</div>
                   </div>
                   <Badge>{task}</Badge>
                 </div>
@@ -257,9 +282,11 @@ export function SettingsForm({
                   <span>
                     {models.find((model) => model.id === settings.models[task])
                       ? priceLabel(models.find((model) => model.id === settings.models[task])!) ?? ""
-                      : `Not in the catalogue; it will still be sent to ${openRouter ? "OpenRouter" : "the endpoint"}.`}
+                      : openRouter
+                        ? t("notInCatalogueOpenRouter")
+                        : t("notInCatalogueEndpoint")}
                   </span>
-                  <span>{models.length} models available</span>
+                  <span>{t("modelsAvailable", { count: models.length })}</span>
                 </div>
               </div>
             ))}
@@ -272,7 +299,7 @@ export function SettingsForm({
               disabled={busy !== null}
             >
               {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              Save model settings
+              {t("saveModels")}
             </Button>
           </div>
         </CardBody>
@@ -280,9 +307,9 @@ export function SettingsForm({
 
       <Card>
         <CardHeader
-          title="Privacy"
-          description="What leaves this machine. Every AI button shows the exact request before it is sent."
-          actions={<Badge tone={settings.redactBeforeSending ? "accent" : "neutral"}>{settings.redactBeforeSending ? "redaction on" : "redaction off"}</Badge>}
+          title={t("privacyTitle")}
+          description={t("privacyDescription")}
+          actions={<Badge tone={settings.redactBeforeSending ? "accent" : "neutral"}>{settings.redactBeforeSending ? t("redactionOn") : t("redactionOff")}</Badge>}
         />
         <CardBody>
           <label className="flex items-start gap-3 rounded-lg border border-line bg-panel2/30 p-3">
@@ -294,15 +321,12 @@ export function SettingsForm({
                 void save({ redactBeforeSending: event.target.checked });
               }}
               disabled={busy !== null}
-              className="mt-0.5 h-4 w-4 accent-[#6fe3a1]"
+              className="mt-0.5 h-4 w-4 accent-accent"
             />
             <span>
-              <span className="block text-[12.5px] text-ink">Redact IBANs, account numbers and names before sending</span>
+              <span className="block text-[12.5px] text-ink">{t("redactLabel")}</span>
               <span className="block text-[11px] leading-relaxed text-faint">
-                IBANs, card- and account-number-like digit runs, and the names you entered for accounts, people and the
-                household are replaced with placeholders such as [IBAN_1] or [NAME_1]; the model&apos;s answer is restored
-                locally. Merchant names stay visible. Transfers to family members become harder for the model to recognise,
-                so expect a few more of them in the review queue.
+                {t("redactHint")}
               </span>
             </span>
           </label>
@@ -311,8 +335,8 @@ export function SettingsForm({
 
       <Card>
         <CardHeader
-          title="Review behaviour"
-          description="Auto-acceptance is off by default: the first time a merchant appears, you decide."
+          title={t("reviewTitle")}
+          description={t("reviewDescription")}
         />
         <CardBody className="space-y-4">
           <label className="flex items-start gap-3 rounded-lg border border-line bg-panel2/30 p-3">
@@ -320,30 +344,30 @@ export function SettingsForm({
               type="checkbox"
               checked={settings.autoAccept}
               onChange={(event) => update("autoAccept", event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#6fe3a1]"
+              className="mt-0.5 h-4 w-4 accent-accent"
             />
             <span>
-              <span className="block text-[12.5px] text-ink">Auto-accept confident AI suggestions</span>
+              <span className="block text-[12.5px] text-ink">{t("autoAcceptLabel")}</span>
               <span className="block text-[11px] leading-relaxed text-faint">
-                Approved when confidence is at least the threshold and you have already approved that merchant under the same category; a merchant seen for the first time always waits for you. Off means every suggestion waits in the queue. Filter Transactions by source “AI” to review them.
+                {t("autoAcceptHint")}
               </span>
             </span>
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Auto-accept threshold">
+            <Field label={t("threshold")}>
               <Select
                 value={String(settings.autoAcceptThreshold)}
                 onChange={(event) => update("autoAcceptThreshold", Number(event.target.value))}
               >
                 {[0.7, 0.8, 0.85, 0.9, 0.95, 0.99].map((value) => (
                   <option key={value} value={value}>
-                    {Math.round(value * 100)}%
+                    {fmtPercent(value)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Transactions per review batch" hint="How many rows the queue loads and the AI call covers.">
+            <Field label={t("batchSize")} hint={t("batchSizeHint")}>
               <Input
                 type="number"
                 min={5}
@@ -366,7 +390,7 @@ export function SettingsForm({
             disabled={busy !== null}
           >
             {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            Save review settings
+            {t("saveReview")}
           </Button>
         </CardBody>
       </Card>

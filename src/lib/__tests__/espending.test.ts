@@ -235,4 +235,12 @@ describe("weeks left", () => {
     expect(shortfallAlert(100, timeLeft(2026, "2026-12-31"), 2026)).toBe("€1.00 short, 1 day left");
     expect(shortfallAlert(100, timeLeft(2025, "2026-03-01"), 2025)).toBe("€1.00 short for 2025");
   });
+
+  it("phrases the alert in Greek", () => {
+    expect(shortfallAlert(123_456, timeLeft(2026, "2026-12-08"), 2026, "EUR", "el")).toBe(
+      "Λείπουν 1.234,56 €, απομένουν 3 εβδομάδες",
+    );
+    expect(shortfallAlert(100, timeLeft(2026, "2026-12-31"), 2026, "EUR", "el")).toBe("Λείπουν 1,00 €, απομένει 1 ημέρα");
+    expect(shortfallAlert(100, timeLeft(2025, "2026-03-01"), 2025, "EUR", "el")).toBe("Λείπουν 1,00 € για το 2025");
+  });
 });

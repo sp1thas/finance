@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, DEFAULT_THEME, type Locale, type Theme } from "./i18n/config";
+
 export type ModelTask = "parser" | "categorize" | "rule";
 
 export const MODEL_TASKS: ModelTask[] = ["parser", "categorize", "rule"];
@@ -10,21 +12,6 @@ export const DEFAULT_MODELS: Record<ModelTask, string> = {
   parser: "openai/gpt-4o-mini",
   categorize: "openai/gpt-4o-mini",
   rule: "openai/gpt-4o-mini",
-};
-
-export const TASK_LABELS: Record<ModelTask, { title: string; description: string }> = {
-  parser: {
-    title: "Parser author",
-    description: "Reads a statement header and writes the parser prompt and spec.",
-  },
-  categorize: {
-    title: "Categorizer",
-    description: "Assigns a COICOP category to batches of unmatched transactions.",
-  },
-  rule: {
-    title: "Rule compiler",
-    description: "Turns a plain-language rule into a matcher and tests its scope.",
-  },
 };
 
 export type Settings = {
@@ -44,6 +31,10 @@ export type Settings = {
   monthlySpendCapUsd: number | null;
   /** Replace IBANs, account numbers and the household's names with placeholders before sending. */
   redactBeforeSending: boolean;
+  /** UI language; mirrored in a cookie so the server renders it without a flash. */
+  locale: Locale;
+  /** UI colour theme: follow the system, or force light or dark. Also mirrored in a cookie. */
+  theme: Theme;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,4 +47,6 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewBatchSize: 40,
   monthlySpendCapUsd: null,
   redactBeforeSending: false,
+  locale: DEFAULT_LOCALE,
+  theme: DEFAULT_THEME,
 };

@@ -19,7 +19,8 @@ import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Textarea } from 
 import { ApiError, deleteJson, getJson, patchJson, postJson } from "@/lib/client";
 import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
-import { displayDate } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 import type { RuleFinding } from "@/lib/rules/duplicates";
 
 export type RuleRow = {
@@ -43,6 +44,24 @@ type Draft = {
   summary: string;
   test: { matched: number; total: number; conflicts: number; samples: { description: string; amountCents: number; categoryPath?: string | null }[] };
 };
+const KIND_KEYS: Record<RuleFinding["kind"], MessageKey<"rules">> = {
+  duplicate: "kind.duplicate",
+  subsumed: "kind.redundant",
+  conflict: "kind.conflict",
+};
+
+const STATUS_KEYS: Record<string, MessageKey<"rules">> = {
+  approved: "status.approved",
+  disabled: "status.disabled",
+  proposed: "status.proposed",
+};
+
+const PROVENANCE_KEYS: Record<string, MessageKey<"rules">> = {
+  ai: "provenance.ai",
+  "from-transaction": "provenance.from-transaction",
+  user: "provenance.user",
+};
+
 export function RulesManager({
   rules,
   categories,
@@ -53,6 +72,8 @@ export function RulesManager({
   hasKey: boolean;
 }) {
   const router = useRouter();
+  const t = useT("rules");
+  const fmt = useFormat();
   const [instruction, setInstruction] = useState("");
   const [categoryOverride, setCategoryOverride] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -92,11 +113,11 @@ export function RulesManager({
         test: response.test,
       });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not compile that rule");
+      setError(caught instanceof ApiError ? caught.message : t("errorCompile"));
     } finally {
       setBusy(null);
     }
-  }, [categoryOverride, instruction]);
+  }, [categoryOverride, instruction, t]);
 
   const improve = useCallback(async () => {
     if (instruction.trim().length < 5) return;
@@ -111,11 +132,11 @@ export function RulesManager({
       setInstruction(response.prompt);
       setImproveNotes(response.notes);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not improve that prompt");
+      setError(caught instanceof ApiError ? caught.message : t("errorImprove"));
     } finally {
       setBusy(null);
     }
-  }, [categoryOverride, instruction]);
+  }, [categoryOverride, instruction, t]);
 
   const save = useCallback(
     async (status: "proposed" | "approved") => {
@@ -132,19 +153,21 @@ export function RulesManager({
         });
         setToast(
           status === "approved"
-            ? `Rule approved${response.applied ? `, applied to ${response.applied} transactions` : ""}`
-            : "Rule saved as proposed",
+            ? response.applied
+              ? t("toastApprovedApplied", { count: response.applied })
+              : t("toastApproved")
+            : t("toastProposed"),
         );
         setDraft(null);
         setInstruction("");
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not save the rule");
+        setError(caught instanceof ApiError ? caught.message : t("errorSave"));
       } finally {
         setBusy(null);
       }
     },
-    [draft, router],
+    [draft, router, t],
   );
 
   const setStatus = useCallback(
@@ -154,7 +177,7 @@ export function RulesManager({
         await patchJson(`/api/rules/${id}`, { status });
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not update the rule");
+        setError(caught instanceof ApiError ? caught.message : t("errorUpdate"));
       } finally {
         setBusy(null);
       }
@@ -170,11 +193,11 @@ export function RulesManager({
       setFindings(response.findings);
       setScanned(response.scanned);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not scan the rules");
+      setError(caught instanceof ApiError ? caught.message : t("errorScan"));
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [t]);
 
   const removeFinding = useCallback(
     async (finding: RuleFinding) => {
@@ -185,10 +208,10 @@ export function RulesManager({
         const response = await getJson<{ findings: RuleFinding[]; scanned: number }>("/api/rules/duplicates");
         setFindings(response.findings);
         setScanned(response.scanned);
-        setToast(`Removed “${finding.remove.promptText}”`);
+        setToast(t("toastRemoved", { prompt: finding.remove.promptText }));
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not remove the rule");
+        setError(caught instanceof ApiError ? caught.message : t("errorRemove"));
       } finally {
         setBusy(null);
       }
@@ -206,13 +229,13 @@ export function RulesManager({
 
   const remove = useCallback(
     async (id: string) => {
-      if (!window.confirm("Delete this rule? Transactions it already categorised keep their category.")) return;
+      if (!window.confirm(t("confirmDelete"))) return;
       setBusy(id);
       try {
         await deleteJson(`/api/rules/${id}`);
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not delete the rule");
+        setError(caught instanceof ApiError ? caught.message : t("errorDelete"));
       } finally {
         setBusy(null);
       }
@@ -248,15 +271,15 @@ export function RulesManager({
 
       <Card>
         <CardHeader
-          title="Write a rule"
-          description="Plain language in, a tested matcher out. The prompt stays as the thing you audit; the matcher is what runs."
-          actions={<Badge tone="info">{rules.length} rules</Badge>}
+          title={t("writeTitle")}
+          description={t("writeDescription")}
+          actions={<Badge tone="info">{t("ruleCount", { count: rules.length })}</Badge>}
         />
         <CardBody className="space-y-3">
           <Textarea
             value={instruction}
             onChange={(event) => setInstruction(event.target.value)}
-            placeholder="Anything from Wolt is takeaway under Restaurants. Scaleway is hosting under Communication."
+            placeholder={t("instructionPlaceholder")}
             className="min-h-20"
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -264,7 +287,7 @@ export function RulesManager({
               categories={categories}
               value={categoryOverride}
               onChange={setCategoryOverride}
-              placeholder="Let the model pick the category"
+              placeholder={t("modelPicksCategory")}
               className="min-w-[280px] flex-1"
             />
             <Button
@@ -272,7 +295,7 @@ export function RulesManager({
                 void preflight.ask({
                   url: "/api/rules/compile",
                   body: { instruction, categoryPath: categoryOverride ?? undefined },
-                  label: "Compile with AI",
+                  label: t("compileWithAi"),
                   onRun: () => void compile(),
                   onError: setError,
                 })
@@ -280,7 +303,7 @@ export function RulesManager({
               disabled={busy !== null || !hasKey || preflight.checking || instruction.trim().length < 5}
             >
               {busy === "compile" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              Compile with AI
+              {t("compileWithAi")}
             </Button>
             <Button
               variant="secondary"
@@ -288,23 +311,23 @@ export function RulesManager({
                 void preflight.ask({
                   url: "/api/rules/improve",
                   body: { prompt: instruction, categoryPath: categoryOverride ?? undefined },
-                  label: "Improve prompt",
+                  label: t("improvePrompt"),
                   onRun: () => void improve(),
                   onError: setError,
                 })
               }
               disabled={busy !== null || !hasKey || preflight.checking || instruction.trim().length < 5}
-              title="Rewrite the prompt using this ledger's taxonomy, accounts and existing rules"
+              title={t("improveTitle")}
             >
               {busy === "improve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-              Improve prompt
+              {t("improvePrompt")}
             </Button>
-            {!hasKey ? <span className="text-[11px] text-faint">Needs a key or local endpoint in Settings</span> : null}
+            {!hasKey ? <span className="text-[11px] text-faint">{t("needsKey")}</span> : null}
           </div>
 
           {improveNotes.length > 0 ? (
             <ul className="space-y-1 rounded-lg border border-line bg-panel2/40 px-3 py-2 text-[11px] leading-relaxed text-muted">
-              <li className="text-[10px] uppercase tracking-wider text-faint">Clarified</li>
+              <li className="text-[10px] uppercase tracking-wider text-faint">{t("clarified")}</li>
               {improveNotes.map((note) => (
                 <li key={note}>· {note}</li>
               ))}
@@ -315,12 +338,17 @@ export function RulesManager({
             <div className="space-y-3 rounded-xl border border-accent/25 bg-accent-dim/15 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-accent">Compiled rule</div>
+                  <div className="text-[11px] uppercase tracking-wider text-accent">{t("compiledRule")}</div>
                   <div className="mt-1 text-[13px] text-ink">
                     {draft.categoryPath.split(":").slice(1).join(" › ")}
                   </div>
                 </div>
-                <button type="button" onClick={() => setDraft(null)} className="text-faint hover:text-ink">
+                <button
+                  type="button"
+                  onClick={() => setDraft(null)}
+                  className="text-faint hover:text-ink"
+                  aria-label={t("closeDraft")}
+                >
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -333,16 +361,20 @@ export function RulesManager({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-line bg-panel2/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                  <div className="mb-1 uppercase tracking-wider text-faint">Matcher</div>
-                  {draft.explanation || "Compiled from your sentence."}
+                  <div className="mb-1 uppercase tracking-wider text-faint">{t("matcher")}</div>
+                  {draft.explanation || t("compiledFromSentence")}
                 </div>
                 <div className="rounded-lg border border-line bg-panel2/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
-                  <div className="mb-1 uppercase tracking-wider text-faint">Test against history</div>
-                  Matches <span className="text-ink tnum">{draft.test.matched}</span> of {draft.test.total}
+                  <div className="mb-1 uppercase tracking-wider text-faint">{t("testAgainstHistory")}</div>
+                  {t.rich("matchesOf", {
+                    matched: <span className="text-ink tnum">{draft.test.matched}</span>,
+                    total: draft.test.total,
+                  })}
+                  {" · "}
                   {draft.test.conflicts > 0 ? (
-                    <span className="text-warn"> · {draft.test.conflicts} conflicts</span>
+                    <span className="text-warn">{t("conflicts", { count: draft.test.conflicts })}</span>
                   ) : (
-                    <span className="text-accent"> · clean</span>
+                    <span className="text-accent">{t("clean")}</span>
                   )}
                 </div>
               </div>
@@ -358,10 +390,10 @@ export function RulesManager({
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="primary" onClick={() => void save("approved")} disabled={busy !== null}>
                   {busy === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                  Approve & apply
+                  {t("approveApply")}
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => void save("proposed")} disabled={busy !== null}>
-                  Save as proposed
+                  {t("saveProposed")}
                 </Button>
               </div>
             </div>
@@ -371,7 +403,7 @@ export function RulesManager({
 
       {proposed.length > 0 ? (
         <Card className="border-warn/25">
-          <CardHeader title="Waiting for approval" description="A proposed rule does not touch the ledger until you approve it." />
+          <CardHeader title={t("waitingTitle")} description={t("waitingDescription")} />
           <ul className="divide-y divide-line">
             {proposed.map((rule) => (
               <li key={rule.id} className="flex items-center gap-3 px-5 py-3">
@@ -380,10 +412,10 @@ export function RulesManager({
                   <p className="mt-0.5 text-[11px] text-faint">{rule.summary}</p>
                 </div>
                 <Button size="sm" variant="subtle" onClick={() => void setStatus(rule.id, "approved")} disabled={busy !== null}>
-                  Approve
+                  {t("approve")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => void remove(rule.id)} disabled={busy !== null}>
-                  Dismiss
+                  {t("dismiss")}
                 </Button>
               </li>
             ))}
@@ -393,12 +425,12 @@ export function RulesManager({
 
       <Card>
         <CardHeader
-          title="Rules in force"
-          description="Priority, then specificity. The tester shows what each one would catch."
+          title={t("inForceTitle")}
+          description={t("inForceDescription")}
           actions={
             <Button size="sm" variant="secondary" onClick={scanDuplicates} disabled={busy !== null || rules.length < 2}>
               {busy === "scan" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
-              Find duplicates
+              {t("findDuplicates")}
             </Button>
           }
         />
@@ -406,20 +438,19 @@ export function RulesManager({
           <div className="border-b border-line bg-panel2/30 px-5 py-3">
             {findings.length === 0 ? (
               <p className="text-[12px] text-muted">
-                No duplicates or redundant rules across {scanned} rules.
+                {t("noDuplicates", { count: scanned })}
               </p>
             ) : (
               <>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <p className="text-[12px] text-muted">
-                    {findings.length} {findings.length === 1 ? "finding" : "findings"} across {scanned} rules.
-                    Removing a rule here does not change transactions it already categorised.
+                    {t("findings", { count: findings.length, scanned })} {t("removeNote")}
                   </p>
                   <button
                     type="button"
                     onClick={() => setFindings(null)}
                     className="text-faint hover:text-ink"
-                    title="Close"
+                    title={t("close")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -432,10 +463,10 @@ export function RulesManager({
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge tone={finding.kind === "subsumed" ? "warn" : "danger"}>
-                          {finding.kind === "subsumed" ? "redundant" : finding.kind}
+                          {t(KIND_KEYS[finding.kind])}
                         </Badge>
                         <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{finding.keep.promptText}</span>
-                        <span className="text-[10px] text-faint">keeps</span>
+                        <span className="text-[10px] text-faint">{t("keeps")}</span>
                         <span className="min-w-0 flex-1 truncate text-[12px] text-muted line-through">
                           {finding.remove.promptText}
                         </span>
@@ -450,10 +481,10 @@ export function RulesManager({
                           ) : (
                             <Trash2 className="h-3.5 w-3.5" />
                           )}
-                          Remove
+                          {t("remove")}
                         </Button>
                         <Button size="sm" variant="ghost" onClick={() => dismissFinding(finding)} disabled={busy !== null}>
-                          Keep both
+                          {t("keepBoth")}
                         </Button>
                       </div>
                       <p className="mt-1 text-[11px] leading-relaxed text-faint">{finding.reason}</p>
@@ -468,11 +499,11 @@ export function RulesManager({
         {rules.filter((rule) => rule.status !== "proposed").length === 0 ? (
           <CardBody>
             <EmptyState
-              title="No approved rules yet"
-              description="Categorise a transaction in Review: the widening prompt creates your first rule with a live match test."
+              title={t("emptyTitle")}
+              description={t("emptyDescription")}
               action={
-                <a href="/review" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-[#04150c]">
-                  Open review
+                <a href="/review" className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-on-accent">
+                  {t("openReview")}
                 </a>
               }
             />
@@ -489,27 +520,31 @@ export function RulesManager({
                     <div className="flex flex-wrap items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <Badge tone={rule.status === "approved" ? "accent" : "neutral"}>{rule.status}</Badge>
+                          <Badge tone={rule.status === "approved" ? "accent" : "neutral"}>
+                            {STATUS_KEYS[rule.status] ? t(STATUS_KEYS[rule.status]) : rule.status}
+                          </Badge>
                           <span className="text-[11px] text-faint">{rule.categoryPath.split(":").slice(1).join(" › ")}</span>
                         </div>
                         <p className="mt-1 text-[13px] leading-snug text-ink">{rule.promptText}</p>
                         <p className="mt-0.5 text-[11px] text-faint">
-                          {rule.summary} · {rule.hitCount} hits
-                          {rule.provenance !== "user" ? ` · ${rule.provenance}` : ""}
+                          {rule.summary} · {t("hits", { count: rule.hitCount })}
+                          {rule.provenance !== "user"
+                            ? ` · ${PROVENANCE_KEYS[rule.provenance] ? t(PROVENANCE_KEYS[rule.provenance]) : rule.provenance}`
+                            : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Button size="sm" variant="ghost" onClick={() => void test(rule)} disabled={busy !== null}>
                           {busy === `test-${rule.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                          Test
+                          {t("test")}
                         </Button>
                         {rule.status === "approved" ? (
                           <Button size="sm" variant="ghost" onClick={() => void setStatus(rule.id, "disabled")} disabled={busy !== null}>
-                            Disable
+                            {t("disable")}
                           </Button>
                         ) : (
                           <Button size="sm" variant="ghost" onClick={() => void setStatus(rule.id, "approved")} disabled={busy !== null}>
-                            Enable
+                            {t("enable")}
                           </Button>
                         )}
                         <button
@@ -517,6 +552,7 @@ export function RulesManager({
                           onClick={() => void remove(rule.id)}
                           className="text-faint hover:text-danger"
                           disabled={busy !== null}
+                          aria-label={t("deleteRule")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -524,6 +560,8 @@ export function RulesManager({
                           type="button"
                           onClick={() => setExpanded(open ? null : rule.id)}
                           className="text-faint hover:text-ink"
+                          aria-label={t("toggleDetails")}
+                          aria-expanded={open}
                         >
                           {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                         </button>
@@ -533,11 +571,15 @@ export function RulesManager({
                     {open && result ? (
                       <div className="mt-2 rounded-lg border border-line bg-panel2/40 px-3 py-2">
                         <div className="text-[11px] text-muted">
-                          Matches <span className="text-ink tnum">{result.matched}</span> of {result.total} ·{" "}
+                          {t.rich("matchesOf", {
+                            matched: <span className="text-ink tnum">{result.matched}</span>,
+                            total: result.total,
+                          })}
+                          {" · "}
                           {result.conflicts > 0 ? (
-                            <span className="text-warn">{result.conflicts} conflicts</span>
+                            <span className="text-warn">{t("conflicts", { count: result.conflicts })}</span>
                           ) : (
-                            <span className="text-accent">no conflicts</span>
+                            <span className="text-accent">{t("noConflicts")}</span>
                           )}
                         </div>
                         {result.samples.length > 0 ? (
@@ -547,9 +589,9 @@ export function RulesManager({
                                 <span className="truncate">{sample.description}</span>
                                 <span className="shrink-0 text-[10px]">
                                   {sample.categoryPath && sample.categoryPath !== rule.categoryPath ? (
-                                    <span className="text-warn">conflict</span>
+                                    <span className="text-warn">{t("conflict")}</span>
                                   ) : (
-                                    <span className="text-faint">ok</span>
+                                    <span className="text-faint">{t("ok")}</span>
                                   )}
                                 </span>
                               </li>
@@ -561,7 +603,7 @@ export function RulesManager({
 
                     {open && !result ? (
                       <p className="mt-2 text-[11px] text-faint">
-                        Created {displayDate(rule.createdAt)}. Run the test to see its reach.
+                        {t("createdRunTest", { date: fmt.date(rule.createdAt) })}
                       </p>
                     ) : null}
                   </li>
@@ -573,9 +615,9 @@ export function RulesManager({
 
       <p className="flex items-center gap-1.5 text-[11px] text-faint">
         <Plus className="h-3 w-3" />
-        Rules catch future imports before any model is called, so a settled merchant costs nothing.
+        {t("footer")}
         <span className={cn("ml-auto", hasKey ? "" : "text-warn")}>
-          {hasKey ? "" : "No API key: compiling new prose rules is disabled."}
+          {hasKey ? "" : t("noKeyFooter")}
         </span>
       </p>
     </div>

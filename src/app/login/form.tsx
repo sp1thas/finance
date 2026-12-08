@@ -3,10 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, CardBody, CardHeader, Field, Input } from "@/components/ui/primitives";
+import { LanguageSwitch } from "@/components/language-switch";
 import { ApiError, postJson } from "@/lib/client";
+import { useT } from "@/lib/i18n/client";
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
+  const t = useT("auth");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +23,7 @@ export function LoginForm({ next }: { next: string }) {
       router.replace(next);
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Sign in failed");
+      setError(err instanceof ApiError ? err.message : t("signInFailed"));
       setBusy(false);
     }
   };
@@ -28,10 +31,10 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <main className="mx-auto grid min-h-screen w-full max-w-sm place-items-center px-5">
       <Card className="w-full">
-        <CardHeader title="Pennyloom" description="Enter your password to continue." />
+        <CardHeader title="Pennyloom" description={t("loginDescription")} />
         <CardBody>
           <form onSubmit={submit} className="space-y-4">
-            <Field label="Password">
+            <Field label={t("password")}>
               <Input
                 type="password"
                 autoComplete="current-password"
@@ -46,10 +49,11 @@ export function LoginForm({ next }: { next: string }) {
               </p>
             ) : null}
             <Button type="submit" variant="primary" disabled={busy || !password} className="w-full">
-              Sign in
+              {t("signIn")}
             </Button>
           </form>
         </CardBody>
+        <LanguageSwitch />
       </Card>
     </main>
   );

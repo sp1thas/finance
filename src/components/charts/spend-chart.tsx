@@ -11,7 +11,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { money } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { Formatter } from "@/lib/i18n/translate";
 import type { Bucket, SeriesKey } from "@/lib/analytics/aggregate";
 
 type TooltipPayload = {
@@ -36,6 +37,8 @@ function ChartTooltip({
   currency: string;
   bucket?: Bucket;
 }) {
+  const t = useT("analytics");
+  const fmt = useFormat();
   if (!active || !payload || payload.length === 0) return null;
   const total = series.reduce((sum, entry) => {
     const match = payload.find((item) => item.dataKey === entry.key);
@@ -46,7 +49,7 @@ function ChartTooltip({
     <div className="min-w-44 rounded-lg border border-line bg-panel/95 px-3 py-2 shadow-2xl shadow-black/60 backdrop-blur">
       <div className="mb-1.5 flex items-baseline justify-between gap-4">
         <span className="text-[11px] uppercase tracking-wider text-faint">{label}</span>
-        <span className="text-[12px] font-medium text-ink tnum">{money(Math.round(total * 100), currency)}</span>
+        <span className="text-[12px] font-medium text-ink tnum">{fmt.money(Math.round(total * 100), currency)}</span>
       </div>
       <ul className="space-y-0.5">
         {series
@@ -62,23 +65,23 @@ function ChartTooltip({
                 <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: entry.color }} />
                 <span className="truncate">{entry.label}</span>
               </span>
-              <span className="shrink-0 text-ink tnum">{money(Math.round(value * 100), currency)}</span>
+              <span className="shrink-0 text-ink tnum">{fmt.money(Math.round(value * 100), currency)}</span>
             </li>
           ))}
       </ul>
       {bucket ? (
         <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-line pt-1.5 text-[11px]">
-          <span className="text-faint">Income</span>
-          <span className="text-accent tnum">{money(bucket.incomeCents, currency)}</span>
+          <span className="text-faint">{t("income")}</span>
+          <span className="text-accent tnum">{fmt.money(bucket.incomeCents, currency)}</span>
         </div>
       ) : null}
     </div>
   );
 }
 
-function compact(value: number): string {
-  if (Math.abs(value) >= 1000) return `${value < 0 ? "−" : ""}${(Math.abs(value) / 1000).toFixed(1)}k`;
-  return String(Math.round(value));
+function compact(value: number, fmt: Formatter): string {
+  if (Math.abs(value) >= 1000) return `${fmt.number(value / 1000, 1)}k`;
+  return fmt.number(Math.round(value));
 }
 
 export function SpendChart({
@@ -93,6 +96,7 @@ export function SpendChart({
   bucketHrefs: string[];
 }) {
   const router = useRouter();
+  const fmt = useFormat();
   const data = buckets.map((bucket, index) => {
     const row: Record<string, string | number> = {
       label: bucket.label,
@@ -112,35 +116,35 @@ export function SpendChart({
     <div className="h-[320px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#22242a" vertical={false} />
+          <CartesianGrid stroke="var(--color-line)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fill: "#8b8d96", fontSize: 11 }}
+            tick={{ fill: "var(--color-muted)", fontSize: 11 }}
             tickLine={false}
-            axisLine={{ stroke: "#22242a" }}
+            axisLine={{ stroke: "var(--color-line)" }}
             interval={tickEvery - 1}
             minTickGap={8}
           />
           <YAxis
             yAxisId="spend"
             orientation="left"
-            tick={{ fill: "#8b8d96", fontSize: 11 }}
+            tick={{ fill: "var(--color-muted)", fontSize: 11 }}
             tickLine={false}
             axisLine={false}
             width={48}
-            tickFormatter={compact}
+            tickFormatter={(tick: number) => compact(tick, fmt)}
           />
           <YAxis
             yAxisId="income"
             orientation="right"
-            tick={{ fill: "#61646d", fontSize: 10 }}
+            tick={{ fill: "var(--color-faint)", fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={44}
-            tickFormatter={compact}
+            tickFormatter={(tick: number) => compact(tick, fmt)}
           />
           <Tooltip
-            cursor={{ fill: "#ffffff08" }}
+            cursor={{ fill: "color-mix(in srgb, var(--color-ink) 4%, transparent)" }}
             content={(props) => (
               <ChartTooltip
                 active={props.active}
@@ -173,7 +177,7 @@ export function SpendChart({
             yAxisId="income"
             type="monotone"
             dataKey="income"
-            stroke="#e9e9ed"
+            stroke="var(--color-ink)"
             strokeOpacity={0.5}
             strokeWidth={1.25}
             strokeDasharray="4 4"

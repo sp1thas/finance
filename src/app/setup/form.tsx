@@ -3,11 +3,14 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, CardBody, CardHeader, Field, Input } from "@/components/ui/primitives";
+import { LanguageSwitch } from "@/components/language-switch";
 import { ApiError, postJson } from "@/lib/client";
+import { useT } from "@/lib/i18n/client";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/limits";
 
 export function SetupForm() {
   const router = useRouter();
+  const t = useT("auth");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,7 +27,7 @@ export function SetupForm() {
       router.replace("/");
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Setup failed");
+      setError(err instanceof ApiError ? err.message : t("setupFailed"));
       setBusy(false);
     }
   };
@@ -33,12 +36,12 @@ export function SetupForm() {
     <main className="mx-auto grid min-h-screen w-full max-w-sm place-items-center px-5">
       <Card className="w-full">
         <CardHeader
-          title="Welcome to Pennyloom"
-          description="Choose a password. It protects your ledger and is stored only as a salted hash."
+          title={t("setupTitle")}
+          description={t("setupDescription")}
         />
         <CardBody>
           <form onSubmit={submit} className="space-y-4">
-            <Field label="Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters. A passphrase works well.`}>
+            <Field label={t("password")} hint={t("passwordHint", { min: MIN_PASSWORD_LENGTH })}>
               <Input
                 type="password"
                 autoComplete="new-password"
@@ -47,7 +50,7 @@ export function SetupForm() {
                 onChange={(event) => setPassword(event.target.value)}
               />
             </Field>
-            <Field label="Confirm password">
+            <Field label={t("confirmPassword")}>
               <Input
                 type="password"
                 autoComplete="new-password"
@@ -55,7 +58,7 @@ export function SetupForm() {
                 onChange={(event) => setConfirm(event.target.value)}
               />
             </Field>
-            {mismatch ? <p className="text-[13px] text-warn">Passwords do not match.</p> : null}
+            {mismatch ? <p className="text-[13px] text-warn">{t("mismatch")}</p> : null}
             {error ? (
               <p role="alert" className="text-[13px] text-danger">
                 {error}
@@ -67,10 +70,11 @@ export function SetupForm() {
               disabled={busy || password.length < MIN_PASSWORD_LENGTH || password !== confirm}
               className="w-full"
             >
-              Set password
+              {t("setPassword")}
             </Button>
           </form>
         </CardBody>
+        <LanguageSwitch />
       </Card>
     </main>
   );

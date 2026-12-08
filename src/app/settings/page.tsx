@@ -11,11 +11,19 @@ import { backupOverview } from "@/lib/server/backups";
 import { usageSummary } from "@/lib/server/usage";
 import { UsageCard } from "./usage-card";
 import { databasePath, dataHome } from "@/db";
+import { getT } from "@/lib/i18n/server";
+import { AppearanceCard } from "./appearance-card";
+
+export async function generateMetadata() {
+  const t = await getT("settings");
+  return { title: t("metaTitle") };
+}
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const settings = getSettings();
+  const t = await getT("settings");
   const baseUrl = resolveBaseUrl(settings);
   const openRouter = isOpenRouter(baseUrl);
   let models: { id: string; name: string; promptPrice: number | null; completionPrice: number | null }[] = [];
@@ -30,7 +38,7 @@ export default async function SettingsPage() {
       })),
     );
   } catch (error) {
-    modelsError = error instanceof Error ? error.message : "Could not list models";
+    modelsError = error instanceof Error ? error.message : t("modelsError");
   }
 
   const db = getDb();
@@ -51,22 +59,24 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Settings"
-        title="Models, key, and how much rope"
-        description="Everything here is local. The key never leaves this machine except in a request to the model endpoint you configure."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Stat
-          label="Model calls"
+          label={t("statModelCalls")}
           value={Number(usage?.calls ?? 0)}
-          hint={usage?.cost ? `$${Number(usage.cost).toFixed(4)} spent` : "No cost recorded yet"}
+          hint={usage?.cost ? t("statSpent", { amount: `$${Number(usage.cost).toFixed(4)}` }) : t("statNoCost")}
         />
-        <Stat label="Approved rows" value={Number(approved ?? 0)} hint="Categorised and settled" />
-        <Stat label="Database" value="SQLite" hint={dataHome()} />
+        <Stat label={t("statApproved")} value={Number(approved ?? 0)} hint={t("statApprovedHint")} />
+        <Stat label={t("statDatabase")} value="SQLite" hint={dataHome()} />
       </div>
 
       <div className="space-y-6">
+        <AppearanceCard locale={settings.locale} theme={settings.theme} />
+
         <SettingsForm
           initial={{
             models: settings.models,
@@ -93,22 +103,20 @@ export default async function SettingsPage() {
         />
 
         <Card>
-          <CardHeader title="Where the data lives" description="Keep this outside the repo and outside any sync folder." />
+          <CardHeader title={t("dataTitle")} description={t("dataDescription")} />
           <CardBody>
             <dl className="grid gap-3 text-[12px] sm:grid-cols-2">
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-faint">Data directory</dt>
+                <dt className="text-[10px] uppercase tracking-wider text-faint">{t("dataDirectory")}</dt>
                 <dd className="mt-0.5 font-mono text-[12px] text-ink">{dataHome()}</dd>
               </div>
               <div>
-                <dt className="text-[10px] uppercase tracking-wider text-faint">Database</dt>
+                <dt className="text-[10px] uppercase tracking-wider text-faint">{t("statDatabase")}</dt>
                 <dd className="mt-0.5 font-mono text-[12px] text-ink">{databasePath()}</dd>
               </div>
             </dl>
             <p className="mt-3 text-[11px] leading-relaxed text-faint">
-              Override with <code className="text-muted">TXN_HOME</code>. Statements are stored with the ledger so an
-              import can always be reproduced from its original file. Do not copy the database file by hand while the
-              app runs; use the backups below.
+              {t.rich("dataNote", { env: <code className="text-muted">TXN_HOME</code> })}
             </p>
           </CardBody>
         </Card>
@@ -116,15 +124,23 @@ export default async function SettingsPage() {
         <BackupsCard snapshots={backups.snapshots} intervalHours={backups.intervalHours} keep={backups.keep} />
 
         <Card>
-          <CardHeader title="Safety defaults" />
+          <CardHeader title={t("safetyTitle")} />
           <CardBody>
             <ul className="space-y-2 text-[12px] leading-relaxed text-muted">
-              <li>• A model can only choose a category that already exists in the tree.</li>
-              <li>• Rules are tested against history before approval and cannot silently rewrite the ledger.</li>
-              <li>• Duplicate detection never drops a possible match; suspects are imported and flagged.</li>
-              <li>• The key is only used server-side, in draft generation and categorisation.</li>
-              <li>• The API key resolution order is settings, then <code className="text-muted">OPENROUTER_API_KEY</code> (OpenRouter only) or <code className="text-muted">LLM_API_KEY</code> (a custom endpoint).</li>
-              <li>• The endpoint is settings, then <code className="text-muted">LLM_BASE_URL</code>, then OpenRouter. Only http(s) URLs without credentials are accepted.</li>
+              <li>• {t("safety1")}</li>
+              <li>• {t("safety2")}</li>
+              <li>• {t("safety3")}</li>
+              <li>• {t("safety4")}</li>
+              <li>
+                •{" "}
+                {t.rich("safety5", {
+                  openRouterEnv: <code className="text-muted">OPENROUTER_API_KEY</code>,
+                  llmEnv: <code className="text-muted">LLM_API_KEY</code>,
+                })}
+              </li>
+              <li>
+                • {t.rich("safety6", { baseUrlEnv: <code className="text-muted">LLM_BASE_URL</code> })}
+              </li>
             </ul>
           </CardBody>
         </Card>

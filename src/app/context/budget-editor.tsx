@@ -6,7 +6,7 @@ import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from "@/components/ui/primitives";
 import { CategoryPicker, type CategoryOption } from "@/components/category-picker";
 import { ApiError, deleteJson, putJson } from "@/lib/client";
-import { money, percent } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
 import type { BudgetStatus } from "@/lib/context/budgets";
 
 type BudgetRow = { categoryPath: string; label: string; monthlyCents: number };
@@ -23,6 +23,9 @@ export function BudgetEditor({
   currency: string;
 }) {
   const router = useRouter();
+  const t = useT("context");
+  const fmt = useFormat();
+  const money = fmt.money;
   const [drafts, setDrafts] = useState<Record<string, string>>(
     Object.fromEntries(budgets.map((budget) => [budget.categoryPath, (budget.monthlyCents / 100).toFixed(2)])),
   );
@@ -37,7 +40,7 @@ export function BudgetEditor({
     const value = drafts[categoryPath];
     const amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) {
-      setError("Give the cap a positive amount");
+      setError(t("capPositive"));
       return;
     }
     setBusy(categoryPath);
@@ -46,7 +49,7 @@ export function BudgetEditor({
       await putJson("/api/context", { categoryPath, monthlyCents: Math.round(amount * 100) });
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save the cap");
+      setError(caught instanceof ApiError ? caught.message : t("couldNotSaveCap"));
     } finally {
       setBusy(null);
     }
@@ -59,7 +62,7 @@ export function BudgetEditor({
       await deleteJson("/api/context", { categoryPath });
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not remove the cap");
+      setError(caught instanceof ApiError ? caught.message : t("couldNotRemoveCap"));
     } finally {
       setBusy(null);
     }
@@ -67,12 +70,12 @@ export function BudgetEditor({
 
   const add = async () => {
     if (!newCategory) {
-      setError("Choose a category first");
+      setError(t("chooseCategory"));
       return;
     }
     const amount = Number(newAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Give the cap a positive amount");
+      setError(t("capPositive"));
       return;
     }
     setBusy("add");
@@ -83,7 +86,7 @@ export function BudgetEditor({
       setNewAmount("");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not add the cap");
+      setError(caught instanceof ApiError ? caught.message : t("couldNotAddCap"));
     } finally {
       setBusy(null);
     }
@@ -92,8 +95,8 @@ export function BudgetEditor({
   return (
     <Card className="mb-6">
       <CardHeader
-        title="Monthly caps"
-        description={`Budgeted spend for ${status.month}. Each cap covers the category and everything below it.`}
+        title={t("capsTitle")}
+        description={t("capsDescription", { month: fmt.month(status.month) })}
         actions={
           <Badge tone={status.totalSpentCents > status.totalCapCents ? "warn" : "neutral"}>
             {money(status.totalSpentCents, currency)} / {money(status.totalCapCents, currency)}
@@ -104,7 +107,7 @@ export function BudgetEditor({
         {error ? <p className="text-[12px] text-danger">{error}</p> : null}
 
         {budgets.length === 0 ? (
-          <p className="text-[12px] text-faint">No caps yet. Add one below; it is compared against the month's actuals.</p>
+          <p className="text-[12px] text-faint">{t("noCaps")}</p>
         ) : (
           <ul className="divide-y divide-line rounded-lg border border-line">
             {budgets.map((budget) => {
@@ -132,19 +135,19 @@ export function BudgetEditor({
                     disabled={busy !== null}
                   >
                     {busy === budget.categoryPath ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                    Save
+                    {t("save")}
                   </Button>
                   <div className="w-[150px] text-right text-[11px]">
                     {progress ? (
                       <>
                         <div className={progress.over ? "text-warn" : "text-ink"}>
-                          {money(progress.spentCents, currency)} spent
+                          {t("spent", { amount: money(progress.spentCents, currency) })}
                         </div>
                         <div className="text-faint">
                           {progress.over
-                            ? `${money(Math.abs(progress.remainingCents), currency)} over`
-                            : `${money(progress.remainingCents, currency)} left`}{" "}
-                          · {percent(progress.usedPct)}
+                            ? t("over", { amount: money(Math.abs(progress.remainingCents), currency) })
+                            : t("left", { amount: money(progress.remainingCents, currency) })}{" "}
+                          · {fmt.percent(progress.usedPct)}
                         </div>
                       </>
                     ) : null}
@@ -154,7 +157,7 @@ export function BudgetEditor({
                     variant="ghost"
                     onClick={() => void removeRow(budget.categoryPath)}
                     disabled={busy !== null}
-                    title="Remove cap"
+                    title={t("removeCap")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -165,15 +168,15 @@ export function BudgetEditor({
         )}
 
         <div className="flex flex-wrap items-end gap-2 rounded-lg border border-dashed border-line px-3 py-2">
-          <Field label="Category" className="min-w-[240px] flex-1">
+          <Field label={t("category")} className="min-w-[240px] flex-1">
             <CategoryPicker
               categories={categories}
               value={newCategory}
               onChange={setNewCategory}
-              placeholder="Search a category to cap"
+              placeholder={t("categoryPlaceholder")}
             />
           </Field>
-          <Field label="Monthly cap" className="w-[130px]">
+          <Field label={t("monthlyCap")} className="w-[130px]">
             <Input
               type="number"
               min={0}
@@ -185,7 +188,7 @@ export function BudgetEditor({
           </Field>
           <Button size="sm" variant="primary" onClick={add} disabled={busy !== null}>
             {busy === "add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-            Add cap
+            {t("addCap")}
           </Button>
         </div>
       </CardBody>

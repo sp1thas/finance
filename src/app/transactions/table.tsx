@@ -8,7 +8,9 @@ import { ProposalBar, type Proposal } from "@/components/proposal-bar";
 import { Badge, Button, Card, Input, Select } from "@/components/ui/primitives";
 import { ApiError, deleteJson, patchJson, postJson } from "@/lib/client";
 import { cn } from "@/lib/cn";
-import { displayDate, money, percent, statusTone } from "@/lib/format";
+import { statusTone } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import { statusLabel } from "./status";
 
 export type TableRow = {
   id: string;
@@ -54,6 +56,9 @@ export function TransactionsTable({
   filters: Filters;
 }) {
   const router = useRouter();
+  const t = useT("transactions");
+  const tc = useT("common");
+  const fmt = useFormat();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -84,12 +89,12 @@ export function TransactionsTable({
         if (response.proposal) setProposal({ ...response.proposal, categoryPath });
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not categorise");
+        setError(caught instanceof ApiError ? caught.message : t("categoriseFailed"));
       } finally {
         setBusy(null);
       }
     },
-    [router],
+    [router, t],
   );
 
   const approveSelected = useCallback(async () => {
@@ -97,46 +102,46 @@ export function TransactionsTable({
     setBusy("bulk");
     try {
       await postJson("/api/transactions/bulk", { ids: [...selected], action: "approve" });
-      setToast(`Approved ${selected.size}`);
+      setToast(t("approvedCount", { count: selected.size }));
       setSelected(new Set());
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Bulk approve failed");
+      setError(caught instanceof ApiError ? caught.message : t("bulkApproveFailed"));
     } finally {
       setBusy(null);
     }
-  }, [router, selected]);
+  }, [router, selected, t]);
 
   const resetSelected = useCallback(async () => {
     if (selected.size === 0) return;
     setBusy("bulk");
     try {
       await postJson("/api/transactions/bulk", { ids: [...selected], action: "reset" });
-      setToast(`Reset ${selected.size}`);
+      setToast(t("resetCount", { count: selected.size }));
       setSelected(new Set());
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Bulk reset failed");
+      setError(caught instanceof ApiError ? caught.message : t("bulkResetFailed"));
     } finally {
       setBusy(null);
     }
-  }, [router, selected]);
+  }, [router, selected, t]);
 
   const remove = useCallback(
     async (id: string) => {
-      if (!window.confirm("Delete this transaction? It will come back if you re-import the statement.")) return;
+      if (!window.confirm(t("confirmDelete"))) return;
       setBusy(id);
       try {
         await deleteJson(`/api/transactions/${id}`);
-        setToast("Deleted");
+        setToast(t("deleted"));
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Delete failed");
+        setError(caught instanceof ApiError ? caught.message : t("deleteFailed"));
       } finally {
         setBusy(null);
       }
     },
-    [router],
+    [router, t],
   );
 
   const filterQuery = (page: number) => {
@@ -161,24 +166,24 @@ export function TransactionsTable({
         <form method="get" className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[180px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
-            <Input name="q" defaultValue={filters.q} placeholder="Search description, vendor, category" className="pl-8" />
+            <Input name="q" defaultValue={filters.q} placeholder={t("searchPlaceholder")} className="pl-8" />
           </div>
           <Select name="status" defaultValue={filters.status || "all"} wrapperClassName="w-[150px]">
-            <option value="all">All statuses</option>
-            <option value="uncategorized">Uncategorised</option>
-            <option value="suggested">Suggested</option>
-            <option value="approved">Approved</option>
-            <option value="excluded">Excluded</option>
+            <option value="all">{t("allStatuses")}</option>
+            <option value="uncategorized">{tc("status.uncategorized")}</option>
+            <option value="suggested">{tc("status.suggested")}</option>
+            <option value="approved">{tc("status.approved")}</option>
+            <option value="excluded">{tc("status.excluded")}</option>
           </Select>
-          <Select name="source" defaultValue={filters.source || "all"} wrapperClassName="w-[130px]" title="Who decided: filter to the AI's suggestions and auto-accepted rows to review or undo them">
-            <option value="all">Any source</option>
-            <option value="ai">AI</option>
-            <option value="rule">Rule</option>
-            <option value="memory">Memory</option>
-            <option value="manual">Manual</option>
+          <Select name="source" defaultValue={filters.source || "all"} wrapperClassName="w-[130px]" title={t("sourceTitle")}>
+            <option value="all">{t("anySource")}</option>
+            <option value="ai">{t("source.ai")}</option>
+            <option value="rule">{t("source.rule")}</option>
+            <option value="memory">{t("source.memory")}</option>
+            <option value="manual">{t("source.manual")}</option>
           </Select>
           <Select name="accountId" defaultValue={filters.accountId} wrapperClassName="w-[210px]">
-            <option value="">All accounts</option>
+            <option value="">{t("allAccounts")}</option>
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.label}
@@ -186,7 +191,7 @@ export function TransactionsTable({
             ))}
           </Select>
           <Select name="person" defaultValue={filters.person} wrapperClassName="w-[130px]">
-            <option value="">Anyone</option>
+            <option value="">{t("anyone")}</option>
             {persons.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -194,7 +199,7 @@ export function TransactionsTable({
             ))}
           </Select>
           <Select name="category" defaultValue={filters.category} wrapperClassName="w-[165px]">
-            <option value="">All categories</option>
+            <option value="">{t("allCategories")}</option>
             {categoryOptions.map((option) => (
               <option key={option.path} value={option.path}>
                 {option.label}
@@ -204,13 +209,13 @@ export function TransactionsTable({
           <Input
             name="vendor"
             defaultValue={filters.vendor}
-            placeholder="Vendor"
+            placeholder={t("vendorPlaceholder")}
             className="w-[140px]"
           />
-          <Input type="date" name="from" defaultValue={filters.from} className="w-[145px]" />
-          <Input type="date" name="to" defaultValue={filters.to} className="w-[145px]" />
+          <Input type="date" name="from" defaultValue={filters.from} className="w-[145px]" aria-label={tc("from")} />
+          <Input type="date" name="to" defaultValue={filters.to} className="w-[145px]" aria-label={tc("to")} />
           <Button type="submit" variant="secondary">
-            Filter
+            {tc("filter")}
           </Button>
         </form>
       </Card>
@@ -219,7 +224,7 @@ export function TransactionsTable({
         <div className="flex items-center gap-2 rounded-lg border border-accent/25 bg-accent-dim/50 px-4 py-2 text-[12px] text-accent">
           <CheckCircle2 className="h-3.5 w-3.5" />
           {toast}
-          <button type="button" className="ml-auto text-faint" onClick={() => setToast(null)}>
+          <button type="button" className="ml-auto text-faint" onClick={() => setToast(null)} aria-label={tc("close")}>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -235,7 +240,7 @@ export function TransactionsTable({
           onDismiss={() => setProposal(null)}
           onSaved={(applied) => {
             setProposal(null);
-            setToast(`Rule saved${applied ? `, applied to ${applied}` : ""}`);
+            setToast(applied ? t("ruleSavedApplied", { count: applied }) : t("ruleSaved"));
             router.refresh();
           }}
         />
@@ -243,16 +248,16 @@ export function TransactionsTable({
 
       {selected.size > 0 ? (
         <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-4 py-2">
-          <span className="text-[12px] text-muted">{selected.size} selected</span>
+          <span className="text-[12px] text-muted">{t("selectedCount", { count: selected.size })}</span>
           <Button size="sm" variant="secondary" onClick={approveSelected} disabled={busy !== null}>
             <Check className="h-3.5 w-3.5" />
-            Approve
+            {t("approve")}
           </Button>
           <Button size="sm" variant="ghost" onClick={resetSelected} disabled={busy !== null}>
-            Reset
+            {tc("reset")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-            Clear
+            {tc("clear")}
           </Button>
         </div>
       ) : null}
@@ -277,13 +282,14 @@ export function TransactionsTable({
                     onChange={() =>
                       setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))
                     }
-                    className="h-3.5 w-3.5 accent-[#6fe3a1]"
+                    className="h-3.5 w-3.5 accent-accent"
+                    aria-label={t("selectAll")}
                   />
                 </th>
-                <th className="px-3 py-2 font-medium">Date</th>
-                <th className="px-3 py-2 font-medium">Description</th>
-                <th className="px-3 py-2 text-right font-medium">Amount</th>
-                <th className="px-3 py-2 font-medium">Category</th>
+                <th className="px-3 py-2 font-medium">{tc("date")}</th>
+                <th className="px-3 py-2 font-medium">{tc("description")}</th>
+                <th className="px-3 py-2 text-right font-medium">{tc("amount")}</th>
+                <th className="px-3 py-2 font-medium">{tc("category")}</th>
                 <th className="px-3 py-2" />
               </tr>
             </thead>
@@ -295,16 +301,17 @@ export function TransactionsTable({
                       type="checkbox"
                       checked={selected.has(row.id)}
                       onChange={() => toggle(row.id)}
-                      className="h-3.5 w-3.5 accent-[#6fe3a1]"
+                      className="h-3.5 w-3.5 accent-accent"
+                      aria-label={t("selectRow")}
                     />
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 align-top text-muted tnum">
-                    {displayDate(row.postedAt)}
+                    {fmt.date(row.postedAt)}
                   </td>
                   <td className="px-3 py-2 align-top">
                     <div className="truncate text-ink">{row.description}</div>
                     <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-faint">
-                      <Badge tone={statusTone(row.status)}>{row.status}</Badge>
+                      <Badge tone={statusTone(row.status)}>{statusLabel(tc, row.status)}</Badge>
                       {row.vendor ? <span className="shrink-0">{row.vendor}</span> : null}
                       <span className="truncate">{row.accountLabel}</span>
                     </div>
@@ -315,7 +322,7 @@ export function TransactionsTable({
                       row.amountCents < 0 ? "text-ink" : "text-accent",
                     )}
                   >
-                    {money(row.amountCents, row.currency)}
+                    {fmt.money(row.amountCents, row.currency)}
                   </td>
                   <td className="px-3 py-2 align-top">
                     {editing === row.id ? (
@@ -333,9 +340,9 @@ export function TransactionsTable({
                       >
                         {row.categoryPath
                           ? row.categoryPath.split(":").slice(1).join(" › ")
-                          : "— pick a category"}
+                          : t("pickCategory")}
                         {row.confidence != null ? (
-                          <span className="ml-1.5 text-[10px] text-faint">{percent(row.confidence)}</span>
+                          <span className="ml-1.5 text-[10px] text-faint">{fmt.percent(row.confidence)}</span>
                         ) : null}
                       </button>
                     )}
@@ -345,7 +352,7 @@ export function TransactionsTable({
                       type="button"
                       onClick={() => void remove(row.id)}
                       className="text-faint opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                      title="Delete"
+                      title={tc("delete")}
                     >
                       {busy === row.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     </button>
@@ -355,7 +362,7 @@ export function TransactionsTable({
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-3 py-10 text-center text-[13px] text-faint">
-                    No transactions match these filters.
+                    {t("noMatches")}
                   </td>
                 </tr>
               ) : null}
@@ -365,7 +372,7 @@ export function TransactionsTable({
       </Card>
 
       <div className="flex items-center justify-between text-[12px] text-faint">
-        <span>{rows.length} rows on this page</span>
+        <span>{t("rowsOnPage", { count: rows.length })}</span>
         <div className="flex items-center gap-2">
           <a
             href={filterQuery(Math.max(1, filters.page - 1))}
@@ -374,9 +381,9 @@ export function TransactionsTable({
               filters.page <= 1 && "pointer-events-none opacity-40",
             )}
           >
-            <ChevronLeft className="h-3 w-3" /> Previous
+            <ChevronLeft className="h-3 w-3" /> {t("previous")}
           </a>
-          <span className="tnum">Page {filters.page}</span>
+          <span className="tnum">{t("page", { page: filters.page })}</span>
           <a
             href={filterQuery(filters.page + 1)}
             className={cn(
@@ -384,7 +391,7 @@ export function TransactionsTable({
               rows.length < 50 && "pointer-events-none opacity-40",
             )}
           >
-            Next <ChevronRight className="h-3 w-3" />
+            {tc("next")} <ChevronRight className="h-3 w-3" />
           </a>
         </div>
       </div>

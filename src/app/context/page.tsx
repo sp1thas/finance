@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { getT } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui/primitives";
 import { currentMonth } from "@/lib/context/budgets";
 import { listTokens, recentAudit } from "@/lib/mcp/tokens";
@@ -11,6 +13,11 @@ import { PersonCard } from "./person-card";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("context");
+  return { title: t("metaTitle") };
+}
+
 export default async function ContextPage() {
   const household = loadHousehold();
   const people = loadPeople();
@@ -19,6 +26,7 @@ export default async function ContextPage() {
   const tokens = listTokens();
   const audit = recentAudit(8);
   const categories = terminalCategories();
+  const t = await getT("context");
 
   const headerList = await headers();
   const host = headerList.get("host") ?? "localhost:3000";
@@ -28,9 +36,9 @@ export default async function ContextPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Context"
-        title="What the advisor should know"
-        description="Facts the transactions cannot tell: who earns what, how you live, and what you are aiming for. Exposed read-only over MCP so an advisor can reason with the numbers instead of guessing."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
       />
 
       <McpCard endpoint={endpoint} initialTokens={tokens} audit={audit} />
@@ -66,16 +74,14 @@ export default async function ContextPage() {
 
       <div className="mb-3 flex items-end justify-between">
         <div>
-          <h2 className="text-sm font-semibold text-ink">People</h2>
-          <p className="text-[12px] text-muted">
-            One card per person with an account. A family member without an account has no home here yet.
-          </p>
+          <h2 className="text-sm font-semibold text-ink">{t("peopleTitle")}</h2>
+          <p className="text-[12px] text-muted">{t("peopleDescription")}</p>
         </div>
       </div>
 
       {people.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-[13px] text-faint">
-          No accounts yet, so there is nobody to describe. Import a statement first.
+          {t("noPeople")}
         </p>
       ) : (
         <div className="space-y-4">

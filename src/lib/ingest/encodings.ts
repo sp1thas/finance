@@ -7,14 +7,6 @@ export const CSV_ENCODINGS = ["auto", "utf-8", "windows-1253", "iso-8859-7", "wi
 
 export type CsvEncoding = (typeof CSV_ENCODINGS)[number];
 
-export const CSV_ENCODING_LABELS: Record<CsvEncoding, string> = {
-  auto: "Auto-detect",
-  "utf-8": "UTF-8",
-  "windows-1253": "Windows-1253 (Greek)",
-  "iso-8859-7": "ISO-8859-7 (Greek)",
-  "windows-1252": "Windows-1252 (Western)",
-};
-
 export function isCsvEncoding(value: string): value is CsvEncoding {
   return (CSV_ENCODINGS as readonly string[]).includes(value);
 }

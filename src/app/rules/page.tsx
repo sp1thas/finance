@@ -4,10 +4,12 @@ import { describeMatcher } from "@/lib/rules/engine";
 import { loadRules } from "@/lib/server/rules";
 import { terminalCategories } from "@/lib/server/categories";
 import { aiReady } from "@/lib/settings";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export default function RulesPage() {
+export default async function RulesPage() {
+  const t = await getT("rules");
   const rules = loadRules().map((rule) => ({
     id: rule.id,
     promptText: rule.promptText,
@@ -23,9 +25,9 @@ export default function RulesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Rules"
-        title="Prose in, matcher out"
-        description="A rule is a sentence you can audit and a matcher that runs. Every rule is tested against history before it is approved, so a broad one cannot quietly eat the ledger."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
       />
       <RulesManager rules={rules} categories={terminalCategories()} hasKey={aiReady()} />
     </>

@@ -7,6 +7,7 @@ import { accountLabel, loadAccounts, terminalCategories } from "@/lib/server/cat
 import { decodeReviewCursor, encodeReviewCursor, loadReviewPage } from "@/lib/server/transactions";
 import { loadUnreviewedClusters } from "@/lib/server/review";
 import { getSettings, aiReady } from "@/lib/settings";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -68,16 +69,17 @@ export default async function ReviewPage({
   const nextHref = page.next ? hrefFor({ after: encodeReviewCursor(page.next) }) : null;
   const previousHref = page.previous ? hrefFor({ before: encodeReviewCursor(page.previous) }) : null;
 
+  const t = await getT("review");
   const account = accounts.find((row) => row.id === accountId);
-  const scope = account ? ` in ${accountLabel(account)}` : "";
+  const scope = account ? t("scopeInAccount", { account: accountLabel(account) }) : "";
 
   return (
     <>
       <PageHeader
-        eyebrow="Review"
-        title="Decide, then widen"
-        description={`${remaining} transactions${scope} need a decision. Picking a category offers a rule that covers the merchant next time — tested against history before you save it.`}
-        actions={<ButtonLink href="/import">Import more</ButtonLink>}
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description", { count: remaining, scope })}
+        actions={<ButtonLink href="/import">{t("importMore")}</ButtonLink>}
       />
       <ReviewQueue
         key={`${accountId || "all"}|${value("after")}|${value("before")}`}

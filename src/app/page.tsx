@@ -4,15 +4,24 @@ import { AlertTriangle, ArrowRight } from "lucide-react";
 import { getDb } from "@/db";
 import { accounts, statements, transactions } from "@/db/schema";
 import { Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
-import { money, moneyRounded, displayDate, percent, plural } from "@/lib/format";
 import { OnboardingChecklist } from "@/components/onboarding-checklist";
+import { getFormat, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { onboardingStatus } from "@/lib/server/onboarding";
 import { loadUnreviewedClusters } from "@/lib/server/review";
 import { aiReady } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-export default function DashboardPage() {
+const LOOP_STEPS: MessageKey<"overview">[] = ["step1", "step2", "step3", "step4", "step5"];
+
+export default async function DashboardPage() {
+  const t = await getT("overview");
+  const fmt = await getFormat();
+  const statementStatus = (status: string) => {
+    const key = `statementStatus.${status}`;
+    return t.has(key) ? t(key as MessageKey<"overview">) : status;
+  };
   const db = getDb();
 
   const statusRows = db
@@ -62,16 +71,16 @@ export default function DashboardPage() {
   if (total === 0 && accountCount === 0) {
     return (
       <>
-        <PageHeader
-          eyebrow="Pennyloom"
-          title="Parse a statement, then teach the ledger your taste"
-          description="Upload a CSV with a little context. An LLM writes the parser as a prompt you can read and edit, the app dedupes by transaction id, and every categorisation you make can become a rule."
-        />
+        <PageHeader eyebrow="Pennyloom" title={t("welcomeTitle")} description={t("welcomeDescription")} />
         {checklist}
         <EmptyState
-          title="Nothing imported yet"
-          description="Create your first account and drop in a statement, or load the demo data above. Parsing works without an API key; the AI refinement and categorisation need one."
-          action={<ButtonLink href="/import" variant="primary">Import a statement</ButtonLink>}
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={
+            <ButtonLink href="/import" variant="primary">
+              {t("importStatement")}
+            </ButtonLink>
+          }
         />
       </>
     );
@@ -80,15 +89,18 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Overview"
-        title="The ledger so far"
-        description={`${plural(total, "transaction")} across ${plural(accountCount, "account")}. ${awaiting > 0 ? `${awaiting} still need a decision.` : "Everything has been decided."}`}
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={`${t("summary", {
+          transactions: t("transactions", { count: total }),
+          accounts: t("accounts", { count: accountCount }),
+        })} ${awaiting > 0 ? t("stillOpen", { count: awaiting }) : t("allDecided")}`}
         actions={
           <>
             <ButtonLink href="/review" variant={awaiting > 0 ? "primary" : "secondary"}>
-              Review{awaiting > 0 ? ` ${awaiting}` : ""}
+              {awaiting > 0 ? t("reviewCount", { count: awaiting }) : t("review")}
             </ButtonLink>
-            <ButtonLink href="/import">Import</ButtonLink>
+            <ButtonLink href="/import">{t("import")}</ButtonLink>
           </>
         }
       />
@@ -99,49 +111,48 @@ export default function DashboardPage() {
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-warn/25 bg-warn-dim/50 px-4 py-3 text-[13px] text-warn">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            No model access yet. Uploading, parsing, rules and manual categorisation all work. AI parser drafts and
-            auto-categorisation need a key, or a local OpenAI-compatible endpoint such as Ollama, in{" "}
-            <Link href="/settings" className="underline underline-offset-2">
-              Settings
-            </Link>
-            .
+            {t.rich("noModel", {
+              settings: (
+                <Link href="/settings" className="underline underline-offset-2">
+                  {t("settingsLink")}
+                </Link>
+              ),
+            })}
           </p>
         </div>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat
-          label="Waiting for you"
+          label={t("waiting")}
           value={awaiting}
-          hint={total > 0 ? `${percent(awaiting / total)} of the ledger` : "Nothing yet"}
+          hint={total > 0 ? t("ofLedger", { percent: fmt.percent(awaiting / total) }) : t("nothingYet")}
           tone={awaiting > 0 ? "warn" : "default"}
         />
         <Stat
-          label="Approved"
+          label={t("approved")}
           value={statusCount("approved")}
-          hint={`${sums?.ai ? `${sums.ai} suggested by AI` : "All decided by you or your rules"}`}
+          hint={sums?.ai ? t("suggestedByAi", { count: Number(sums.ai) }) : t("decidedByYou")}
           tone="accent"
         />
-        <Stat label="Spent" value={moneyRounded(Number(sums?.spend ?? 0))} hint="Approved outflows" />
-        <Stat label="Received" value={moneyRounded(Number(sums?.income ?? 0))} hint="Approved inflows" />
+        <Stat label={t("spent")} value={fmt.moneyRounded(Number(sums?.spend ?? 0))} hint={t("spentHint")} />
+        <Stat label={t("received")} value={fmt.moneyRounded(Number(sums?.income ?? 0))} hint={t("receivedHint")} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader
-            title="Merchants waiting for a decision"
-            description="One decision can settle a whole cluster. The widening prompt turns it into a rule."
+            title={t("merchantsTitle")}
+            description={t("merchantsDescription")}
             actions={
               <ButtonLink href="/review" size="sm">
-                Open review
+                {t("openReview")}
               </ButtonLink>
             }
           />
           {clusters.length === 0 ? (
             <CardBody>
-              <p className="py-6 text-center text-[13px] text-muted">
-                No unreviewed merchants. Import a statement or run AI suggestions.
-              </p>
+              <p className="py-6 text-center text-[13px] text-muted">{t("noMerchants")}</p>
             </CardBody>
           ) : (
             <ul className="divide-y divide-line">
@@ -156,7 +167,7 @@ export default function DashboardPage() {
                       {cluster.suggestedPath ? cluster.suggestedPath.split(":").slice(1).join(" › ") : cluster.sampleDescription}
                     </div>
                   </div>
-                  <div className="tnum text-[13px] text-muted">{money(cluster.netCents)}</div>
+                  <div className="tnum text-[13px] text-muted">{fmt.money(cluster.netCents)}</div>
                   <ArrowRight className="h-3.5 w-3.5 text-faint" />
                 </li>
               ))}
@@ -166,10 +177,10 @@ export default function DashboardPage() {
 
         <div className="flex flex-col gap-6">
           <Card>
-            <CardHeader title="Recent imports" />
+            <CardHeader title={t("recentImports")} />
             {recent.length === 0 ? (
               <CardBody>
-                <p className="text-[13px] text-muted">No statements yet.</p>
+                <p className="text-[13px] text-muted">{t("noStatements")}</p>
               </CardBody>
             ) : (
               <ul className="divide-y divide-line">
@@ -178,8 +189,10 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between gap-3">
                       <span className="min-w-0 truncate text-[13px] text-ink">{row.filename}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
-                        {row.isDemo ? <Badge tone="info">Demo</Badge> : null}
-                        <Badge tone={row.status === "imported" ? "accent" : "neutral"}>{row.status}</Badge>
+                        {row.isDemo ? <Badge tone="info">{t("demo")}</Badge> : null}
+                        <Badge tone={row.status === "imported" ? "accent" : "neutral"}>
+                          {statementStatus(row.status)}
+                        </Badge>
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[12px] text-faint">
@@ -187,8 +200,8 @@ export default function DashboardPage() {
                         {row.org} · {row.person} · {row.type}
                       </span>
                       <span className="tnum">
-                        {row.rowCount > 0 ? `${row.rowCount} rows · ` : ""}
-                        {displayDate(row.createdAt)}
+                        {row.rowCount > 0 ? `${t("rows", { count: row.rowCount })} · ` : ""}
+                        {fmt.date(row.createdAt)}
                       </span>
                     </div>
                   </li>
@@ -198,16 +211,10 @@ export default function DashboardPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Close the loop" description="The workflow is deliberately short." />
+            <CardHeader title={t("loopTitle")} description={t("loopDescription")} />
             <CardBody>
               <ol className="space-y-2.5 text-[13px] text-muted">
-                {[
-                  "Upload a CSV with the account context and any notes.",
-                  "Approve the generated parser after checking the preview.",
-                  "Run suggestions, then approve or override in the queue.",
-                  "Accept the widening prompt to turn one decision into a rule.",
-                  "Export one CSV with stable ids.",
-                ].map((step, index) => (
+                {LOOP_STEPS.map((key) => t(key)).map((step, index) => (
                   <li key={step} className="flex gap-2.5">
                     <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line bg-panel2 text-[11px] text-faint">
                       {index + 1}

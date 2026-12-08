@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { ApiError, patchJson } from "@/lib/client";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
+
+const EMPLOYMENT = ["employee", "self-employed", "freelance", "unemployed", "retired", "student"] as const;
+const FREQUENCIES = ["monthly", "biweekly", "weekly", "irregular"] as const;
 
 export type PersonView = {
   person: string;
@@ -49,6 +54,7 @@ export function PersonCard({
   profile: PersonView | null;
 }) {
   const router = useRouter();
+  const t = useT("context");
   const [form, setForm] = useState({
     displayName: profile?.displayName ?? "",
     birthDate: profile?.birthDate ?? "",
@@ -101,7 +107,7 @@ export function PersonCard({
       window.setTimeout(() => setSaved(false), 2000);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save this person");
+      setError(caught instanceof ApiError ? caught.message : t("couldNotSavePerson"));
     } finally {
       setBusy(false);
     }
@@ -113,50 +119,49 @@ export function PersonCard({
         title={
           <span className="flex items-center gap-2">
             {profile?.displayName || person}
-            <Badge>{accountCount} accounts</Badge>
+            <Badge>{t("accountCount", { count: accountCount })}</Badge>
           </span>
         }
-        description={profile?.jobTitle ? `${profile.jobTitle}${profile.employer ? ` · ${profile.employer}` : ""}` : `Person slug: ${person}`}
+        description={profile?.jobTitle ? `${profile.jobTitle}${profile.employer ? ` · ${profile.employer}` : ""}` : t("personSlug", { person })}
         actions={
           <Button variant="primary" size="sm" onClick={save} disabled={busy}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            Save
+            {t("save")}
           </Button>
         }
       />
       <CardBody className="space-y-3">
         {error ? <p className="text-[12px] text-danger">{error}</p> : null}
-        {saved ? <p className="text-[12px] text-accent">Saved</p> : null}
+        {saved ? <p className="text-[12px] text-accent">{t("saved")}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Display name">
-            <Input value={form.displayName} onChange={(event) => set("displayName", event.target.value)} placeholder="Maria Papadopoulou" />
+          <Field label={t("displayName")}>
+            <Input value={form.displayName} onChange={(event) => set("displayName", event.target.value)} placeholder={t("displayNamePlaceholder")} />
           </Field>
-          <Field label="Born">
+          <Field label={t("born")}>
             <Input type="date" value={form.birthDate} onChange={(event) => set("birthDate", event.target.value)} />
           </Field>
-          <Field label="Employment">
+          <Field label={t("employment")}>
             <Select value={form.employmentType} onChange={(event) => set("employmentType", event.target.value)}>
-              <option value="">Not set</option>
-              <option value="employee">Employee</option>
-              <option value="self-employed">Self-employed</option>
-              <option value="freelance">Freelance</option>
-              <option value="unemployed">Unemployed</option>
-              <option value="retired">Retired</option>
-              <option value="student">Student</option>
-              <option value="other">Other</option>
+              <option value="">{t("notSet")}</option>
+              {EMPLOYMENT.map((value) => (
+                <option key={value} value={value}>
+                  {t(`employment.${value}` as MessageKey<"context">)}
+                </option>
+              ))}
+              <option value="other">{t("other")}</option>
             </Select>
           </Field>
-          <Field label="Job title">
-            <Input value={form.jobTitle} onChange={(event) => set("jobTitle", event.target.value)} placeholder="Senior Engineer" />
+          <Field label={t("jobTitle")}>
+            <Input value={form.jobTitle} onChange={(event) => set("jobTitle", event.target.value)} placeholder={t("jobTitlePlaceholder")} />
           </Field>
-          <Field label="Employer">
-            <Input value={form.employer} onChange={(event) => set("employer", event.target.value)} placeholder="Acme Ltd" />
+          <Field label={t("employer")}>
+            <Input value={form.employer} onChange={(event) => set("employer", event.target.value)} placeholder={t("employerPlaceholder")} />
           </Field>
-          <Field label="Started">
+          <Field label={t("started")}>
             <Input type="date" value={form.employmentStartDate} onChange={(event) => set("employmentStartDate", event.target.value)} />
           </Field>
-          <Field label="Net salary per year">
+          <Field label={t("netSalary")}>
             <Input
               type="number"
               min={0}
@@ -166,14 +171,14 @@ export function PersonCard({
               placeholder="42000.00"
             />
           </Field>
-          <Field label="Currency">
+          <Field label={t("currency")}>
             <Input
               value={form.payCurrency}
               maxLength={3}
               onChange={(event) => set("payCurrency", event.target.value.toUpperCase())}
             />
           </Field>
-          <Field label="Variable pay per year" hint="Bonus or commission, on average.">
+          <Field label={t("variablePay")} hint={t("variablePayHint")}>
             <Input
               type="number"
               min={0}
@@ -182,22 +187,23 @@ export function PersonCard({
               onChange={(event) => set("variablePayAnnual", event.target.value)}
             />
           </Field>
-          <Field label="Pay frequency">
+          <Field label={t("payFrequency")}>
             <Select value={form.payFrequency} onChange={(event) => set("payFrequency", event.target.value)}>
-              <option value="">Not set</option>
-              <option value="monthly">Monthly</option>
-              <option value="biweekly">Biweekly</option>
-              <option value="weekly">Weekly</option>
-              <option value="irregular">Irregular</option>
+              <option value="">{t("notSet")}</option>
+              {FREQUENCIES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`frequency.${value}` as MessageKey<"context">)}
+                </option>
+              ))}
             </Select>
           </Field>
-          <Field label="Tax residency">
-            <Input value={form.taxResidency} onChange={(event) => set("taxResidency", event.target.value)} placeholder="Greece" />
+          <Field label={t("taxResidency")}>
+            <Input value={form.taxResidency} onChange={(event) => set("taxResidency", event.target.value)} placeholder={t("taxResidencyPlaceholder")} />
           </Field>
-          <Field label="Dependants">
+          <Field label={t("dependants")}>
             <Input type="number" min={0} value={form.dependants} onChange={(event) => set("dependants", event.target.value)} />
           </Field>
-          <Field label="Retirement target age">
+          <Field label={t("retirementAge")}>
             <Input
               type="number"
               min={30}
@@ -208,12 +214,12 @@ export function PersonCard({
           </Field>
         </div>
 
-        <Field label="Notes">
+        <Field label={t("notes")}>
           <Textarea
             value={form.notes}
             onChange={(event) => set("notes", event.target.value)}
             className="min-h-16"
-            placeholder="Parental leave until March. Considering a move to freelance."
+            placeholder={t("personNotesPlaceholder")}
           />
         </Field>
       </CardBody>

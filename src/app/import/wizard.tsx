@@ -29,9 +29,10 @@ import {
 import { ApiError, deleteJson, postForm, postJson } from "@/lib/client";
 import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
-import { money, displayDate, plural } from "@/lib/format";
-import { CSV_ENCODINGS, CSV_ENCODING_LABELS, type CsvEncoding } from "@/lib/ingest/encodings";
-import { describeSpec, delimiterLabel } from "@/lib/parser/describe";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { CSV_ENCODINGS, type CsvEncoding } from "@/lib/ingest/encodings";
+import { describeSpec } from "@/lib/parser/describe";
 import { StatementBalancesEditor } from "@/app/accounts/statement-balances";
 
 type AccountOption = { id: string; org: string; person: string; type: string; currency: string; isDemo?: boolean };
@@ -88,10 +89,34 @@ type ImportResult = {
 
 type Step = "context" | "parser" | "done";
 
+const STEP_LABELS: Record<Step, MessageKey<"importer">> = {
+  context: "step.context",
+  parser: "step.parser",
+  done: "step.done",
+};
+
+const ENCODING_LABELS: Record<CsvEncoding, MessageKey<"importer">> = {
+  auto: "encoding.auto",
+  "utf-8": "encoding.utf-8",
+  "windows-1253": "encoding.windows-1253",
+  "iso-8859-7": "encoding.iso-8859-7",
+  "windows-1252": "encoding.windows-1252",
+};
+
+const DELIMITER_LABELS: Record<string, MessageKey<"importer">> = {
+  ",": "delimiter.comma",
+  ";": "delimiter.semicolon",
+  "\t": "delimiter.tab",
+  "|": "delimiter.pipe",
+};
+
 type SourceOptions = { sheet?: string; encoding?: CsvEncoding };
 
 export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; hasKey: boolean }) {
   const router = useRouter();
+  const t = useT("importer");
+  const tc = useT("common");
+  const fmt = useFormat();
   const [step, setStep] = useState<Step>("context");
   const [accountList, setAccountList] = useState(accounts);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
@@ -136,7 +161,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
   const analyze = useCallback(async (options: SourceOptions = {}) => {
     if (!file) {
-      setError("Choose a CSV file first");
+      setError(t("chooseFile"));
       return;
     }
     setBusy("analyze");
@@ -177,11 +202,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       setStep("parser");
       await runPreview(response.statementId, initialSpec);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not read that file");
+      setError(caught instanceof ApiError ? caught.message : t("readFailed"));
     } finally {
       setBusy(null);
     }
-  }, [accountId, analysis, creatingAccount, file, org, person, type, currency, runPreview]);
+  }, [accountId, analysis, creatingAccount, file, org, person, type, currency, runPreview, t]);
 
   const refine = useCallback(async () => {
     if (!analysis) return;
@@ -198,13 +223,13 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       setPrompt(response.prompt);
       setSpecText(JSON.stringify(response.spec, null, 2));
       setPreview(response.preview);
-      setWarnings([...response.warnings, `Written by ${response.model}`]);
+      setWarnings([...response.warnings, t("writtenBy", { model: response.model })]);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "The model could not write a parser");
+      setError(caught instanceof ApiError ? caught.message : t("parserFailed"));
     } finally {
       setBusy(null);
     }
-  }, [analysis, notes]);
+  }, [analysis, notes, t]);
 
   const reparse = useCallback(async () => {
     if (!analysis) return;
@@ -214,11 +239,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       const parsed = JSON.parse(specText);
       await runPreview(analysis.statementId, parsed);
     } catch (caught) {
-      setSpecError(caught instanceof Error ? caught.message : "Invalid JSON");
+      setSpecError(caught instanceof Error ? caught.message : t("invalidJson"));
     } finally {
       setBusy(null);
     }
-  }, [analysis, specText, runPreview]);
+  }, [analysis, specText, runPreview, t]);
 
   const doImport = useCallback(async () => {
     if (!analysis) return;
@@ -235,11 +260,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       setStep("done");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Import failed");
+      setError(caught instanceof ApiError ? caught.message : t("importFailed"));
     } finally {
       setBusy(null);
     }
-  }, [analysis, prompt, specText, router]);
+  }, [analysis, prompt, specText, router, t]);
 
   const undoImport = useCallback(async () => {
     if (!analysis) return;
@@ -254,11 +279,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       setPreview(null);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not undo the import");
+      setError(caught instanceof ApiError ? caught.message : t("undoFailed"));
     } finally {
       setBusy(null);
     }
-  }, [analysis, router]);
+  }, [analysis, router, t]);
 
   const reset = () => {
     setStep("context");
@@ -298,9 +323,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
               >
                 {complete ? <Check className="h-3 w-3" /> : index + 1}
               </span>
-              <span className={cn("capitalize", active && "text-ink")}>
-                {item === "context" ? "Account & file" : item === "parser" ? "Parser" : "Imported"}
-              </span>
+              <span className={cn(active && "text-ink")}>{t(STEP_LABELS[item])}</span>
               {index < 2 ? <span className="mx-1 h-px w-6 bg-line" /> : null}
             </li>
           );
@@ -317,16 +340,16 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       {step === "context" ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
           <Card>
-            <CardHeader title="Which account is this?" description="Organisation, person and account type travel with every transaction." />
+            <CardHeader title={t("accountTitle")} description={t("accountDescription")} />
             <CardBody className="space-y-4">
               {!creatingAccount && accountList.length > 0 ? (
                 <>
-                  <Field label="Existing account">
+                  <Field label={t("existingAccount")}>
                     <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
                       {accountList.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.org} · {account.person} · {account.type} ({account.currency})
-                          {account.isDemo ? " · demo" : ""}
+                          {account.isDemo ? t("demoSuffix") : ""}
                         </option>
                       ))}
                     </Select>
@@ -336,22 +359,26 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                     className="text-[12px] text-accent hover:underline"
                     onClick={() => setCreatingAccount(true)}
                   >
-                    + New account
+                    {t("newAccount")}
                   </button>
                 </>
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Organisation">
-                      <Input value={org} onChange={(event) => setOrg(event.target.value)} placeholder="Eurobank" />
+                    <Field label={t("organisation")}>
+                      <Input value={org} onChange={(event) => setOrg(event.target.value)} placeholder={t("defaultOrg")} />
                     </Field>
-                    <Field label="Person">
-                      <Input value={person} onChange={(event) => setPerson(event.target.value)} placeholder="alex" />
+                    <Field label={t("person")}>
+                      <Input
+                        value={person}
+                        onChange={(event) => setPerson(event.target.value)}
+                        placeholder={t("defaultPerson")}
+                      />
                     </Field>
-                    <Field label="Account type">
-                      <Input value={type} onChange={(event) => setType(event.target.value)} placeholder="trexon" />
+                    <Field label={t("accountType")}>
+                      <Input value={type} onChange={(event) => setType(event.target.value)} placeholder={t("defaultType")} />
                     </Field>
-                    <Field label="Currency">
+                    <Field label={t("currency")}>
                       <Input value={currency} onChange={(event) => setCurrency(event.target.value)} placeholder="EUR" />
                     </Field>
                   </div>
@@ -361,20 +388,20 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                       className="text-[12px] text-muted hover:text-ink"
                       onClick={() => setCreatingAccount(false)}
                     >
-                      Use an existing account instead
+                      {t("useExisting")}
                     </button>
                   ) : null}
                 </>
               )}
 
               <Field
-                label="Notes for the parser (optional)"
-                hint="Anything the file does not say out loud. Greek dates, a fee column, rows to ignore."
+                label={t("notesLabel")}
+                hint={t("notesHint")}
               >
                 <Textarea
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Amounts use a decimal comma. Ignore anything after the ΣΥΝΟΛΟ row."
+                  placeholder={t("notesPlaceholder")}
                   className="min-h-20"
                 />
               </Field>
@@ -383,8 +410,8 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
           <Card>
             <CardHeader
-              title="The statement"
-              description="CSV or XLSX. A spreadsheet starts on its first non-empty sheet and you can pick another after analysing. The file is converted to CSV and stored with the ledger, so every import is reproducible."
+              title={t("statementTitle")}
+              description={t("statementDescription")}
             />
             <CardBody className="space-y-4">
               <div
@@ -409,12 +436,12 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 {file ? (
                   <>
                     <span className="text-[13px] font-medium text-ink">{file.name}</span>
-                    <span className="text-[12px] text-faint">{Math.round(file.size / 1024)} KB</span>
+                    <span className="text-[12px] text-faint">{t("fileSize", { size: fmt.number(Math.round(file.size / 1024)) })}</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-[13px] text-ink">Drop a CSV or Excel file here</span>
-                    <span className="text-[12px] text-faint">.csv, .xlsx, .xlsm · the original stays untouched</span>
+                    <span className="text-[13px] text-ink">{t("dropHere")}</span>
+                    <span className="text-[12px] text-faint">{t("dropHint")}</span>
                   </>
                 )}
                 <input
@@ -427,12 +454,12 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
               </div>
 
               <div className="rounded-lg border border-line bg-panel2/50 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-                Dedup runs on a stable id per row, so re-importing an overlapping statement adds only what is new.
+                {t("dedupNote")}
               </div>
 
               <Button variant="primary" onClick={() => analyze({ encoding })} disabled={busy !== null || !file} className="w-full">
                 {busy === "analyze" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-                Analyze file
+                {t("analyze")}
               </Button>
             </CardBody>
           </Card>
@@ -444,17 +471,14 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
           {analysis.duplicate ? (
             <div className="flex items-start gap-2.5 rounded-lg border border-warn/30 bg-warn-dim/50 px-4 py-3 text-[13px] text-warn">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                This exact file was uploaded before
-                {analysis.alreadyImported ? ", and its rows are already in the ledger." : ", but it was not imported."}
-              </span>
+              <span>{analysis.alreadyImported ? t("duplicateImported") : t("duplicateNotImported")}</span>
             </div>
           ) : null}
 
           {analysis.source === "csv" || (analysis.sheets?.length ?? 0) > 1 ? (
             <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-panel px-4 py-3">
               {analysis.source === "xlsx" ? (
-                <Field label="Sheet" hint="Only this sheet is read; the rest of the workbook is ignored." className="min-w-56">
+                <Field label={t("sheet")} hint={t("sheetHint")} className="min-w-56">
                   <Select
                     value={analysis.sheetName ?? ""}
                     disabled={busy !== null}
@@ -469,11 +493,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 </Field>
               ) : (
                 <Field
-                  label="Encoding"
+                  label={t("encoding")}
                   hint={
                     encoding === "auto" && analysis.encoding
-                      ? `Detected ${analysis.encoding}. Pick another if letters look wrong in the preview.`
-                      : "Pick another if letters look wrong in the preview."
+                      ? t("encodingDetected", { encoding: analysis.encoding })
+                      : t("encodingHint")
                   }
                   className="min-w-56"
                 >
@@ -488,7 +512,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                   >
                     {CSV_ENCODINGS.map((value) => (
                       <option key={value} value={value}>
-                        {CSV_ENCODING_LABELS[value]}
+                        {t(ENCODING_LABELS[value])}
                       </option>
                     ))}
                   </Select>
@@ -501,16 +525,18 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Card>
               <CardHeader
-                title="Parser prompt"
-                description="The prose is the source of truth. The JSON below it is what runs."
+                title={t("promptTitle")}
+                description={t("promptDescription")}
                 actions={
                   analysis.approvedParser ? (
                     <Badge tone="accent">
-                      {analysis.approvedParser.imported ? "Imported parser" : "Reused"} v{analysis.approvedParser.version}
+                      {t(analysis.approvedParser.imported ? "importedParser" : "reusedParser", {
+                        version: analysis.approvedParser.version,
+                      })}
                     </Badge>
                   ) : (
                     <Badge tone={analysis.guess.confidence === "high" ? "info" : "warn"}>
-                      {analysis.guess.confidence} guess
+                      {analysis.guess.confidence === "high" ? t("highGuess") : t("lowGuess")}
                     </Badge>
                   )
                 }
@@ -527,7 +553,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                         ? void preflight.ask({
                             url: "/api/parsers/generate",
                             body: { statementId: analysis.statementId, notes },
-                            label: "Write the parser",
+                            label: t("writeParser"),
                             onRun: () => void refine(),
                             onError: setError,
                           })
@@ -536,11 +562,11 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                     disabled={busy !== null || !hasKey || preflight.checking}
                   >
                     {busy === "refine" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    Refine with AI
+                    {t("refine")}
                   </Button>
-                  {!hasKey ? <span className="text-[11px] text-faint">Needs a key in Settings</span> : null}
+                  {!hasKey ? <span className="text-[11px] text-faint">{t("needsKey")}</span> : null}
                   <Button size="sm" variant="ghost" onClick={() => setShowSpec((value) => !value)}>
-                    {showSpec ? "Hide spec" : "Edit spec"}
+                    {showSpec ? t("hideSpec") : t("editSpec")}
                   </Button>
                 </div>
 
@@ -555,7 +581,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                     <div className="flex items-center gap-2">
                       <Button size="sm" variant="secondary" onClick={reparse} disabled={busy !== null}>
                         {busy === "preview" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                        Re-parse
+                        {t("reparse")}
                       </Button>
                       {specError ? <span className="text-[11px] text-danger">{specError}</span> : null}
                     </div>
@@ -564,9 +590,9 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
                 {spec ? (
                   <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
-                    <Badge>{delimiterLabel(spec.delimiter)}</Badge>
+                    <Badge>{DELIMITER_LABELS[spec.delimiter] ? t(DELIMITER_LABELS[spec.delimiter]) : spec.delimiter}</Badge>
                     <Badge>{spec.dateFormat}</Badge>
-                    <Badge>{spec.decimalFormat === "comma" ? "decimal comma" : "decimal dot"}</Badge>
+                    <Badge>{spec.decimalFormat === "comma" ? t("decimalComma") : t("decimalDot")}</Badge>
                     {spec.statusFilter?.keep?.length ? <Badge>{spec.statusFilter.keep.join("/")}</Badge> : null}
                   </div>
                 ) : null}
@@ -583,10 +609,13 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
             <Card>
               <CardHeader
-                title="Preview"
-                description={`${plural(preview.stats.parsed, "transaction")} parsed from ${plural(preview.stats.dataRows, "row")}.`}
+                title={t("previewTitle")}
+                description={t("previewDescription", {
+                  transactions: tc("transactionCount", { count: preview.stats.parsed }),
+                  rows: tc("rowCount", { count: preview.stats.dataRows }),
+                })}
                 actions={
-                  <Badge tone={blocking ? "danger" : "accent"}>{blocking ? "blocked" : "ready"}</Badge>
+                  <Badge tone={blocking ? "danger" : "accent"}>{blocking ? t("blocked") : t("ready")}</Badge>
                 }
               />
               <CardBody className="space-y-3">
@@ -605,16 +634,16 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                   <table className="w-full text-left text-[12px]">
                     <thead className="bg-panel2 text-[10px] uppercase tracking-wider text-faint">
                       <tr>
-                        <th className="px-3 py-2 font-medium">Date</th>
-                        <th className="px-3 py-2 font-medium">Description</th>
-                        <th className="px-3 py-2 text-right font-medium">Amount</th>
+                        <th className="px-3 py-2 font-medium">{tc("date")}</th>
+                        <th className="px-3 py-2 font-medium">{tc("description")}</th>
+                        <th className="px-3 py-2 text-right font-medium">{tc("amount")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {preview.transactions.slice(0, 10).map((transaction) => (
                         <tr key={`${transaction.rowNumber}-${transaction.description}`}>
                           <td className="whitespace-nowrap px-3 py-2 text-muted tnum">
-                            {displayDate(transaction.postedAt)}
+                            {fmt.date(transaction.postedAt)}
                           </td>
                           <td className="max-w-[220px] truncate px-3 py-2 text-ink">
                             {transaction.description}
@@ -625,7 +654,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                               transaction.amountCents < 0 ? "text-ink" : "text-accent",
                             )}
                           >
-                            {money(transaction.amountCents, transaction.currency)}
+                            {fmt.money(transaction.amountCents, transaction.currency)}
                           </td>
                         </tr>
                       ))}
@@ -635,10 +664,13 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
                 <div className="flex items-center justify-between text-[11px] text-faint">
                   <span>
-                    {preview.stats.skipped} skipped · {preview.stats.badDate} bad dates · {preview.stats.badAmount} bad
-                    amounts
+                    {t("previewStats", {
+                      skipped: preview.stats.skipped,
+                      badDate: preview.stats.badDate,
+                      badAmount: preview.stats.badAmount,
+                    })}
                   </span>
-                  <span>{preview.stats.parsed} kept</span>
+                  <span>{t("kept", { count: preview.stats.parsed })}</span>
                 </div>
               </CardBody>
             </Card>
@@ -647,12 +679,12 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3">
             <Button variant="ghost" onClick={reset}>
               <ArrowLeft className="h-4 w-4" />
-              Start over
+              {t("startOver")}
             </Button>
             <div className="flex items-center gap-2">
               <span className="hidden text-[12px] text-faint sm:inline">
                 {analysis.filename}
-                {analysis.sheetName ? ` · sheet “${analysis.sheetName}”` : ""}
+                {analysis.sheetName ? t("sheetSuffix", { sheet: analysis.sheetName }) : ""}
               </span>
               <Button
                 variant="primary"
@@ -660,7 +692,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 disabled={busy !== null || blocking || prompt.trim().length === 0 || (analysis.duplicate && analysis.alreadyImported)}
               >
                 {busy === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                Approve parser & import
+                {t("approveImport")}
               </Button>
             </div>
           </div>
@@ -670,17 +702,17 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
       {step === "done" && result ? (
         <Card>
           <CardHeader
-            title="Imported"
-            description={`Parser v${result.version} is now approved for this account and header shape.`}
-            actions={<Badge tone="accent">done</Badge>}
+            title={t("doneTitle")}
+            description={t("doneDescription", { version: result.version })}
+            actions={<Badge tone="accent">{t("done")}</Badge>}
           />
           <CardBody className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-4">
               {[
-                { label: "New", value: result.report.added, tone: "text-accent" },
-                { label: "Exact duplicates", value: result.report.exactDuplicates, tone: "text-ink" },
-                { label: "Matched by rules", value: result.report.ruleMatched, tone: "text-ink" },
-                { label: "Merchant memory", value: result.report.memorySuggested, tone: "text-ink" },
+                { label: t("result.new"), value: result.report.added, tone: "text-accent" },
+                { label: t("result.exactDuplicates"), value: result.report.exactDuplicates, tone: "text-ink" },
+                { label: t("result.ruleMatched"), value: result.report.ruleMatched, tone: "text-ink" },
+                { label: t("result.memory"), value: result.report.memorySuggested, tone: "text-ink" },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-line bg-panel2/40 px-4 py-3">
                   <div className="text-[11px] uppercase tracking-wider text-faint">{item.label}</div>
@@ -691,9 +723,9 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
             {analysis ? (
               <div className="space-y-1.5 rounded-lg border border-line bg-panel2/40 px-4 py-3">
-                <div className="text-[11px] uppercase tracking-wider text-faint">Statement balances (optional)</div>
+                <div className="text-[11px] uppercase tracking-wider text-faint">{t("balancesTitle")}</div>
                 <p className="text-[12px] leading-relaxed text-faint">
-                  Opening and closing balance as printed by the bank. Accounts checks that the transactions add up.
+                  {t("balancesBody")}
                 </p>
                 <StatementBalancesEditor
                   statementId={analysis.statementId}
@@ -706,8 +738,7 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
 
             {result.report.tombstoned > 0 ? (
               <p className="text-[11px] leading-relaxed text-faint">
-                {plural(result.report.tombstoned, "row")} skipped: you deleted {result.report.tombstoned === 1 ? "it" : "them"} here
-                before, and a re-import does not resurrect a deleted transaction.
+                {t("tombstoned", { count: result.report.tombstoned })}
               </p>
             ) : null}
 
@@ -715,51 +746,50 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-[12px] font-medium text-warn">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  {result.report.suspects.length} possible duplicates kept for you to decide
+                  {t("suspects", { count: result.report.suspects.length })}
                 </div>
                 <ul className="divide-y divide-line rounded-lg border border-line">
                   {result.report.suspects.slice(0, 6).map((suspect) => (
                     <li key={suspect.transactionId} className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                       <span className="min-w-0 truncate text-ink">{suspect.description}</span>
                       <span className="whitespace-nowrap text-faint">
-                        already had “{suspect.existingDescription.slice(0, 34)}”
+                        {t("alreadyHad", { description: suspect.existingDescription.slice(0, 34) })}
                       </span>
-                      <span className="tnum text-muted">{money(suspect.amountCents)}</span>
+                      <span className="tnum text-muted">{fmt.money(suspect.amountCents)}</span>
                     </li>
                   ))}
                 </ul>
                 <p className="text-[11px] leading-relaxed text-faint">
-                  They were imported because same-day, same-amount rows can be genuinely repeated purchases. Delete the
-                  stray one from Transactions.
+                  {t("suspectsNote")}
                 </p>
               </div>
             ) : null}
 
             <div className="flex flex-wrap gap-2">
               <ButtonLink href="/review" variant="primary">
-                Review {result.report.added} new transactions
+                {t("reviewNew", { count: result.report.added })}
               </ButtonLink>
-              <ButtonLink href="/transactions">Open transactions</ButtonLink>
+              <ButtonLink href="/transactions">{t("openTransactions")}</ButtonLink>
               <Button variant="ghost" onClick={reset}>
-                Import another
+                {t("importAnother")}
               </Button>
               {confirmUndo ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] text-muted">
-                    Delete this statement and its {plural(result.report.added, "transaction")}?
+                    {t("undoConfirm", { count: result.report.added })}
                   </span>
                   <Button variant="danger" size="sm" onClick={undoImport} disabled={busy !== null}>
                     {busy === "undo" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                    Yes, undo
+                    {t("yesUndo")}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => setConfirmUndo(false)} disabled={busy !== null}>
-                    Cancel
+                    {tc("cancel")}
                   </Button>
                 </span>
               ) : (
                 <Button variant="ghost" onClick={() => setConfirmUndo(true)}>
                   <Undo2 className="h-4 w-4" />
-                  Undo import
+                  {t("undoImport")}
                 </Button>
               )}
             </div>

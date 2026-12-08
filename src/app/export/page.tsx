@@ -3,9 +3,13 @@ import { Download } from "lucide-react";
 import { Button, Card, CardBody, CardHeader, Input, PageHeader, Select, Stat } from "@/components/ui/primitives";
 import { EXPORT_COLUMNS, buildExport } from "@/lib/server/export";
 import { accountLabel, loadAccounts } from "@/lib/server/categories";
+import { getFormat, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Export · Pennyloom" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("exportPage");
+  return { title: t("metaTitle") };
+}
 
 export default async function ExportPage({
   searchParams,
@@ -13,6 +17,9 @@ export default async function ExportPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const t = await getT("exportPage");
+  const tc = await getT("common");
+  const fmt = await getFormat();
   const value = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
 
   const filters = {
@@ -37,49 +44,49 @@ export default async function ExportPage({
   return (
     <>
       <PageHeader
-        eyebrow="Export"
-        title="One CSV, stable ids"
-        description="Re-exporting is idempotent: every row carries its ULID and fingerprint, so two exports merge as a union and overlapping statements never duplicate."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
         actions={
           <a
             href={href}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-[#04150c]"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent"
           >
             <Download className="h-4 w-4" />
-            Download CSV
+            {t("downloadCsv")}
           </a>
         }
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Stat label="Rows in this export" value={count} hint="Filters below apply" />
-        <Stat label="Columns" value={EXPORT_COLUMNS.length} hint="Including COICOP levels" />
-        <Stat label="Format" value="CSV" hint="UTF-8 with BOM for Excel" />
+        <Stat label={t("statRows")} value={fmt.number(count)} hint={t("statRowsHint")} />
+        <Stat label={t("statColumns")} value={EXPORT_COLUMNS.length} hint={t("statColumnsHint")} />
+        <Stat label={t("statFormat")} value="CSV" hint={t("statFormatHint")} />
       </div>
 
       <div className="space-y-6">
         <Card>
-          <CardHeader title="Filters" description="The same filters drive the download and the preview." />
+          <CardHeader title={t("filtersTitle")} description={t("filtersDescription")} />
           <CardBody>
             <form method="get" className="flex flex-wrap items-end gap-2">
               <label className="flex min-w-[200px] flex-1 flex-col gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-faint">Search</span>
-                <Input name="q" defaultValue={filters.q} placeholder="Description, vendor, category" />
+                <span className="text-[11px] uppercase tracking-wider text-faint">{tc("search")}</span>
+                <Input name="q" defaultValue={filters.q} placeholder={t("searchPlaceholder")} />
               </label>
               <label className="flex w-[160px] flex-col gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-faint">Status</span>
+                <span className="text-[11px] uppercase tracking-wider text-faint">{tc("status")}</span>
                 <Select name="status" defaultValue={filters.status}>
-                  <option value="all">All</option>
-                  <option value="approved">Approved</option>
-                  <option value="suggested">Suggested</option>
-                  <option value="uncategorized">Uncategorised</option>
-                  <option value="excluded">Excluded</option>
+                  <option value="all">{tc("all")}</option>
+                  <option value="approved">{tc("status.approved")}</option>
+                  <option value="suggested">{tc("status.suggested")}</option>
+                  <option value="uncategorized">{tc("status.uncategorized")}</option>
+                  <option value="excluded">{tc("status.excluded")}</option>
                 </Select>
               </label>
               <label className="flex w-[220px] flex-col gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-faint">Account</span>
+                <span className="text-[11px] uppercase tracking-wider text-faint">{tc("account")}</span>
                 <Select name="accountId" defaultValue={filters.accountId}>
-                  <option value="">All accounts</option>
+                  <option value="">{t("allAccounts")}</option>
                   {accounts.map((account) => (
                     <option key={account.id} value={account.id}>
                       {account.label}
@@ -88,15 +95,15 @@ export default async function ExportPage({
                 </Select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-faint">From</span>
+                <span className="text-[11px] uppercase tracking-wider text-faint">{tc("from")}</span>
                 <Input type="date" name="from" defaultValue={filters.from} className="w-[145px]" />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-faint">To</span>
+                <span className="text-[11px] uppercase tracking-wider text-faint">{tc("to")}</span>
                 <Input type="date" name="to" defaultValue={filters.to} className="w-[145px]" />
               </label>
               <Button type="submit" variant="secondary">
-                Apply
+                {tc("apply")}
               </Button>
             </form>
           </CardBody>
@@ -104,8 +111,8 @@ export default async function ExportPage({
 
         <Card>
           <CardHeader
-            title="Preview"
-            description="First 12 rows of exactly what will be written. Amounts are signed decimal strings."
+            title={t("previewTitle")}
+            description={t("previewDescription", { count: 12 })}
           />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1000px] text-left text-[11.5px]">
@@ -138,7 +145,7 @@ export default async function ExportPage({
                 {preview.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-3 py-10 text-center text-[12px] text-faint">
-                      Nothing matches these filters.
+                      {t("noMatches")}
                     </td>
                   </tr>
                 ) : null}
@@ -148,7 +155,7 @@ export default async function ExportPage({
         </Card>
 
         <Card>
-          <CardHeader title="Column contract" description="Kept stable across versions so downstream sheets keep working." />
+          <CardHeader title={t("columnsTitle")} description={t("columnsDescription")} />
           <CardBody>
             <div className="flex flex-wrap gap-1.5">
               {EXPORT_COLUMNS.map((column) => (

@@ -1,0 +1,55 @@
+import type { accounts as source } from "../en/accounts";
+import type { TranslationOf } from "../types";
+
+export const accounts: TranslationOf<typeof source> = {
+  eyebrow: "Λογαριασμοί",
+  title: "Από πού έρχονται οι κινήσεις",
+  description:
+    "Ένας λογαριασμός ανά οργανισμό, πρόσωπο και τύπο λογαριασμού. Κάθε αρχείο κινήσεων που ανεβάζετε φυλάσσεται μαζί με τον λογαριασμό στον οποίο ανήκει· η διαγραφή του αναιρεί την εισαγωγή του.",
+  importStatement: "Εισαγωγή αρχείου κινήσεων",
+  emptyTitle: "Δεν υπάρχουν ακόμη λογαριασμοί",
+  emptyDescription:
+    "Ο λογαριασμός δημιουργείται με την πρώτη σας εισαγωγή: οργανισμός, πρόσωπο και τύπος λογαριασμού. Ή φορτώστε τα δεδομένα επίδειξης για να δοκιμάσετε όλη τη ροή με συνθετικές κινήσεις, χωρίς τραπεζικό αρχείο ή κλειδί API.",
+  demo: "Επίδειξη",
+  accountSummary: "{currency} · {transactions} · {statements}",
+  statementCount_one: "{count} αρχείο κινήσεων",
+  statementCount_other: "{count} αρχεία κινήσεων",
+  noStatements: "Δεν έχει ανέβει ακόμη αρχείο κινήσεων σε αυτόν τον λογαριασμό.",
+  "statementStatus.imported": "Εισήχθη",
+  "statementStatus.uploaded": "Ανέβηκε",
+  inLedger: "{transactions} στο βιβλίο",
+  fromRows: " από {rows}",
+  balanceOn: "Υπόλοιπο {amount}",
+  onDate: " στις {date}",
+  balanceProblem_one: "{count} πρόβλημα υπολοίπου",
+  balanceProblem_other: "{count} προβλήματα υπολοίπου",
+  balancesMatch: "Τα υπόλοιπα συμφωνούν",
+  reconcileOk: "Οι συναλλαγές συμφωνούν με τη μεταβολή του υπολοίπου",
+  reconcileMismatch:
+    "Οι συναλλαγές αθροίζουν {movement}, αλλά το υπόλοιπο μεταβλήθηκε κατά {expected} (διαφορά {difference})",
+  reconcileGap: "Το υπόλοιπο έναρξης διαφέρει από το προηγούμενο υπόλοιπο λήξης κατά {gap}",
+  reconcileOverlap: "Οι ημερομηνίες επικαλύπτουν το προηγούμενο αρχείο κινήσεων, οπότε τα δύο δεν συγκρίνονται",
+  runningBalance: "Τρέχον υπόλοιπο {amount}",
+  rowsRestored_one: "{count} γραμμή επανήλθε από επικαλυπτόμενα αρχεία κινήσεων",
+  rowsRestored_other: "{count} γραμμές επανήλθαν από επικαλυπτόμενα αρχεία κινήσεων",
+  legsReleased_one: "{count} σκέλος μεταφοράς αποδεσμεύτηκε",
+  legsReleased_other: "{count} σκέλη μεταφοράς αποδεσμεύτηκαν",
+  deleteFailed: "Δεν ήταν δυνατή η διαγραφή του αρχείου κινήσεων",
+  deleteAria: "Διαγραφή {filename}",
+  deleteConfirm_one:
+    "Διαγραφή του {filename} και της συναλλαγής του; Διαγράφονται επίσης οι κατηγορίες, οι εγκρίσεις και τα ζεύγη μεταφορών αυτών των γραμμών.",
+  deleteConfirm_other:
+    "Διαγραφή του {filename} και των {count} συναλλαγών του; Διαγράφονται επίσης οι κατηγορίες, οι εγκρίσεις και τα ζεύγη μεταφορών αυτών των γραμμών.",
+  yesDelete: "Ναι, διαγραφή",
+  amountFormatError: "Γράψτε ένα ποσό όπως 1234,56 ή -12,50",
+  saveBalancesFailed: "Δεν ήταν δυνατή η αποθήκευση των υπολοίπων",
+  openingClosing: "Έναρξη {opening} · Λήξη {closing}",
+  fromFile: " (από το αρχείο)",
+  noBalances: "Χωρίς υπόλοιπα αρχείου κινήσεων",
+  editBalancesAria: "Επεξεργασία υπολοίπων αρχείου κινήσεων",
+  editBalances: "Επεξεργασία υπολοίπων",
+  addBalances: "Προσθήκη υπολοίπων",
+  openingBalance: "Υπόλοιπο έναρξης",
+  closingBalance: "Υπόλοιπο λήξης",
+  amountPlaceholder: "0,00",
+};

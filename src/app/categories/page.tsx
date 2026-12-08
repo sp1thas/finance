@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { count } from "drizzle-orm";
 import { getDb } from "@/db";
 import { transactions } from "@/db/schema";
@@ -5,10 +6,17 @@ import { CategoryManager } from "./manager";
 import { PageHeader } from "@/components/ui/primitives";
 import { buildTree, flattenSeed, type CategoryNode } from "@/lib/taxonomy/tree";
 import { loadCategories } from "@/lib/server/categories";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export default function CategoriesPage() {
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("categories");
+  return { title: t("metaTitle") };
+}
+
+export default async function CategoriesPage() {
+  const t = await getT("categories");
   const rows = loadCategories();
   const tree = buildTree(
     rows.length > 0
@@ -39,9 +47,9 @@ export default function CategoriesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Categories"
-        title="One tree, no free text"
-        description="Consumption follows COICOP 2018. Transfers, cash, loan principal, taxes and donations sit under Expenses › Excluded and are not treated as consumption."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
       />
       <CategoryManager tree={tree as CategoryNode[]} counts={counts} />
     </>

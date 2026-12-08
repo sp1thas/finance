@@ -3,6 +3,7 @@ import { aiReady, getSettings, resolveBaseUrl, saveSettings } from "@/lib/settin
 import { DEFAULT_MODELS, MODEL_TASKS, type Settings } from "@/lib/config";
 import { EndpointError, isOpenRouter, normalizeBaseUrl, sameOrigin } from "@/lib/ai/endpoint";
 import { fail, json, readJson } from "@/lib/server/http";
+import { LOCALES, LOCALE_COOKIE, PREFERENCE_COOKIE_MAX_AGE, THEMES, THEME_COOKIE } from "@/lib/i18n/config";
 
 const bodySchema = z.object({
   apiKey: z.string().max(300).optional(),
@@ -27,6 +28,8 @@ const bodySchema = z.object({
   /** USD per UTC calendar month; null removes the cap. */
   monthlySpendCapUsd: z.number().min(0).max(100_000).nullable().optional(),
   redactBeforeSending: z.boolean().optional(),
+  locale: z.enum(LOCALES).optional(),
+  theme: z.enum(THEMES).optional(),
   models: z
     .object({
       parser: z.string().min(1),
@@ -79,9 +82,20 @@ export async function PATCH(request: Request) {
       ...(body.reviewBatchSize !== undefined ? { reviewBatchSize: body.reviewBatchSize } : {}),
       ...(body.monthlySpendCapUsd !== undefined ? { monthlySpendCapUsd: body.monthlySpendCapUsd } : {}),
       ...(body.redactBeforeSending !== undefined ? { redactBeforeSending: body.redactBeforeSending } : {}),
+      ...(body.locale !== undefined ? { locale: body.locale } : {}),
+      ...(body.theme !== undefined ? { theme: body.theme } : {}),
       ...(body.models ?{ models: { ...current.models, ...body.models } } : {}),
     });
-    return json({ ...publicView(next), keyCleared: movesOrigin && body.apiKey === undefined && Boolean(current.apiKey) });
+    const response = json({
+      ...publicView(next),
+      keyCleared: movesOrigin && body.apiKey === undefined && Boolean(current.apiKey),
+    });
+    // Mirrored in cookies so the next server render already uses them (no flash of the old language or theme).
+    // Not httpOnly: they are not secrets, and the signed-out language links write the same cookie.
+    const cookie = { path: "/", sameSite: "lax" as const, maxAge: PREFERENCE_COOKIE_MAX_AGE };
+    if (body.locale !== undefined) response.cookies.set(LOCALE_COOKIE, body.locale, cookie);
+    if (body.theme !== undefined) response.cookies.set(THEME_COOKIE, body.theme, cookie);
+    return response;
   } catch (error) {
     return fail(error);
   }
