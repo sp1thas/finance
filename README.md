@@ -126,6 +126,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | `npm run build` / `npm start` | production build and server |
 | `npm test` | vitest: parser, values, dedup, rules engine, import, every API route (including sign-in, session and same-origin behaviour), MCP auth, tools, resources and prompts, export, AI tasks against a mocked OpenRouter, transfers, analytics, context, ingest, synthetic bank fixtures. Tests never touch the network. |
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
+| `npm run test:coverage` | the tests with a v8 coverage report; fails below the thresholds in `vitest.config.ts` (CI runs this) |
 | `npm run typecheck` | `tsc --noEmit` |
 
 Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step. The ordered migrations in `src/db/migrate.ts` are the single source of truth for the database shape; `src/db/schema.ts` mirrors them for Drizzle, and a test fails when the two drift apart. To change the schema, edit `schema.ts`, append a migration with the next `user_version`, and run `npm test`.
