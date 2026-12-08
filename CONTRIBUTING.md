@@ -41,6 +41,10 @@ The invariants in [AGENTS.md](AGENTS.md) apply to human contributors too. The mo
 
 Pull requests that break these will be asked to change.
 
+## Test fixtures
+
+Synthetic bank statements live in `fixtures/statements/` and are written by `scripts/generate-fixtures.mjs` (exceljs for the XLSX, a windows-1253 encoder for the Greek file). Change the data in the script, run `node scripts/generate-fixtures.mjs`, commit both the script and the outputs, and register a new file in `src/lib/fixtures/statements.ts` with its expected parse in `src/lib/__tests__/fixtures.test.ts`. Invent every name, merchant and amount.
+
 ## Good first contributions
 
 Synthetic test fixtures for new bank formats, test coverage for untested areas, documentation fixes, and translations of the README.
