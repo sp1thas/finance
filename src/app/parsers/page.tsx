@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts, parsers, statements } from "@/db/schema";
+import { ImportParserCard } from "./import-card";
 import { ParsersManager } from "./manager";
 import { PageHeader } from "@/components/ui/primitives";
 import { accountLabel } from "@/lib/server/categories";
@@ -16,6 +17,13 @@ export default function ParsersPage() {
     .innerJoin(accounts, eq(parsers.accountId, accounts.id))
     .orderBy(desc(parsers.createdAt))
     .all();
+
+  const accountOptions = db
+    .select()
+    .from(accounts)
+    .orderBy(accounts.org, accounts.person, accounts.type)
+    .all()
+    .map((account) => ({ id: account.id, label: accountLabel(account) }));
 
   const statementRows = db
     .select({
@@ -57,7 +65,10 @@ export default function ParsersPage() {
         title="No bank code, only prompts"
         description="Each account has a versioned parser: a prose prompt you can edit and a spec that runs deterministically. Nothing here is a Python class per bank."
       />
-      <ParsersManager parsers={parserRows} />
+      <div className="space-y-4">
+        <ParsersManager parsers={parserRows} />
+        {accountOptions.length > 0 ? <ImportParserCard accounts={accountOptions} /> : null}
+      </div>
     </>
   );
 }

@@ -97,6 +97,10 @@ CSV text is decoded as UTF-8 when it is valid UTF-8 and as windows-1253 otherwis
 
 `src/lib/parser/guess.ts` is the bootstrap: it detects the delimiter, header, columns (Greek and English headers), date format and decimal convention without a model. The LLM refines that guess rather than starting from nothing.
 
+### Sharing parsers
+
+**Parsers → Export** downloads a parser as a small JSON file (`GET /api/parsers/:id/export`) holding the prompt and the spec only: no sample header, header signature, notes, model, ids or account details. Values seen in the account's statements (every cell outside the header row, including any preamble above it), header cells the spec does not use, IBANs, account-number-like digit runs and the names you entered are replaced in the prompt, so read the file before sharing it. **Import a parser file** (`POST /api/parsers/import`) adds one to an account as a draft after checking it: at most 64 KB, JSON only, the right `format` and `version`, a spec that passes `parserSpecSchema`, and any `pattern`/`regex` value through the rule regex guard; anything else is rejected with a message and nothing is stored. The import wizard offers an imported parser when it reads the uploaded file cleanly, and importing with it approves a version for that account. Community parsers, their format and a privacy checklist live in [`parsers/`](parsers/README.md).
+
 ## Dedup
 
 - `fingerprint = sha256(account | date | amount | normalised description)` — unique per account, enforced by an index.
@@ -107,6 +111,18 @@ CSV text is decoded as UTF-8 when it is valid UTF-8 and as windows-1253 otherwis
 ## Undoing an import
 
 Deleting a statement (Accounts → **Delete**, or **Undo import** right after importing; both ask first, through `DELETE /api/statements/:id` behind the sign-in) removes its transactions and everything derived from them: decisions, categories and approvals on those rows, and every transfer pair they are a leg of. The other leg of a confirmed transfer goes back to uncategorised so it can be paired again. Dedup is then re-evaluated for the account: the remaining statements are re-applied with their parsers, so rows that had been skipped as duplicates of the deleted ones come back under their own statement (rows you deleted on purpose stay deleted). Suspects, transfer suggestions and analytics are derived from the ledger and follow. The rows are not tombstoned, so the same file can be uploaded again.
+
+## Balance reconciliation
+
+Each imported statement can carry an optional opening and closing balance, in integer cents. If the parser maps a balance column and every row agrees with its neighbour (previous balance plus amount, in file order, oldest or newest first), both are filled in from the file at import. Otherwise, or to correct them, type them right after the import or later on Accounts (`PATCH /api/statements/:id` with `openingCents` and `closingCents`, `null` to clear). Typed balances are never overwritten by the file.
+
+Accounts then checks each account:
+
+- **Mismatch**: the statement's transactions, as they stand in the ledger, do not add up to closing minus opening. The statement is re-parsed with the parser that imported it and each distinct row is looked up by fingerprint, so rows another overlapping statement brought in still count, while rows dedup skipped or you deleted do not. A same-day repeat that dedup kept only once shows up here.
+- **Gap**: a statement's opening balance differs from the previous statement's balance. Statements are ordered by their first and last booking date; when two overlap they are not compared.
+- **Running balance**: each statement's closing balance, or the last known balance carried forward with its transactions, and the account's latest balance with its date.
+
+Transfers count in reconciliation: they move real money in and out of the account, even though they are excluded from spend and income totals.
 
 ## Transfers
 

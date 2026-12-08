@@ -32,6 +32,7 @@ import { cn } from "@/lib/cn";
 import { money, displayDate, plural } from "@/lib/format";
 import { CSV_ENCODINGS, CSV_ENCODING_LABELS, type CsvEncoding } from "@/lib/ingest/encodings";
 import { describeSpec, delimiterLabel } from "@/lib/parser/describe";
+import { StatementBalancesEditor } from "@/app/accounts/statement-balances";
 
 type AccountOption = { id: string; org: string; person: string; type: string; currency: string; isDemo?: boolean };
 
@@ -67,7 +68,7 @@ type Analysis = {
     notes: string[];
     sampleRows: string[][];
   };
-  approvedParser: { id: string; version: number; prompt: string; spec: unknown } | null;
+  approvedParser: { id: string; version: number; prompt: string; spec: unknown; imported?: boolean } | null;
 };
 
 type ImportResult = {
@@ -82,6 +83,7 @@ type ImportResult = {
     anomalies: { message: string }[];
   };
   version: number;
+  balances: { openingCents: number | null; closingCents: number | null; source: string | null };
 };
 
 type Step = "context" | "parser" | "done";
@@ -503,7 +505,9 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 description="The prose is the source of truth. The JSON below it is what runs."
                 actions={
                   analysis.approvedParser ? (
-                    <Badge tone="accent">Reused v{analysis.approvedParser.version}</Badge>
+                    <Badge tone="accent">
+                      {analysis.approvedParser.imported ? "Imported parser" : "Reused"} v{analysis.approvedParser.version}
+                    </Badge>
                   ) : (
                     <Badge tone={analysis.guess.confidence === "high" ? "info" : "warn"}>
                       {analysis.guess.confidence} guess
@@ -684,6 +688,21 @@ export function ImportWizard({ accounts, hasKey }: { accounts: AccountOption[]; 
                 </div>
               ))}
             </div>
+
+            {analysis ? (
+              <div className="space-y-1.5 rounded-lg border border-line bg-panel2/40 px-4 py-3">
+                <div className="text-[11px] uppercase tracking-wider text-faint">Statement balances (optional)</div>
+                <p className="text-[12px] leading-relaxed text-faint">
+                  Opening and closing balance as printed by the bank. Accounts checks that the transactions add up.
+                </p>
+                <StatementBalancesEditor
+                  statementId={analysis.statementId}
+                  currency={accounts.find((account) => account.id === analysis.accountId)?.currency ?? currency}
+                  initial={result.balances}
+                  startOpen={result.balances.openingCents === null && result.balances.closingCents === null}
+                />
+              </div>
+            ) : null}
 
             {result.report.tombstoned > 0 ? (
               <p className="text-[11px] leading-relaxed text-faint">

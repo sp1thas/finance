@@ -1,0 +1,26 @@
+{
+  "format": "pennyloom-parser",
+  "version": 1,
+  "name": "Example Greek bank, semicolon CSV (synthetic)",
+  "prompt": "Semicolon-separated CSV with Greek headers, usually saved as windows-1253 (pick that encoding if the auto-detection shows garbled letters). The header sits on row 1, and data starts on row 2. The movement date is the \"Ημερομηνία\" column, printed as DD/MM/YYYY. The signed amount is \"Ποσό\", using a decimal comma and a dot thousands separator, so 1.250,00 is one thousand two hundred and fifty. Outflows are negative. The narration is \"Περιγραφή\". The running balance is \"Υπόλοιπο\". Footers, totals and blank rows are skipped; each remaining row is one transaction.",
+  "spec": {
+    "delimiter": ";",
+    "quoteChar": "\"",
+    "headerRow": 0,
+    "dataStartRow": 1,
+    "stopOnEmptyRow": false,
+    "columns": {
+      "date": "Ημερομηνία",
+      "description": "Περιγραφή",
+      "amount": "Ποσό",
+      "balance": "Υπόλοιπο"
+    },
+    "dateFormat": "DD/MM/YYYY",
+    "decimalFormat": "comma",
+    "thousandsSeparator": "dot",
+    "signConvention": "as-is",
+    "debitIsNegative": true,
+    "feeHandling": "ignore",
+    "currency": "EUR"
+  }
+}

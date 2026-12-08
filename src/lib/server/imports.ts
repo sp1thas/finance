@@ -8,7 +8,8 @@ import { fileToCsv, type IngestOptions, type IngestResult } from "@/lib/ingest/f
 import { ulid } from "@/lib/ids";
 import { applyParserSpec, hasBlockingAnomalies, type Anomaly } from "@/lib/parser/apply";
 import { guessSpec } from "@/lib/parser/guess";
-import { headerSignature, type ParserSpec } from "@/lib/parser/spec";
+import { headerSignature, parserSpecSchema, type ParserSpec } from "@/lib/parser/spec";
+import { autofillStatementBalances, type StatementBalances } from "@/lib/server/balances";
 
 /**
  * The upload and import steps shared by the route handlers and the demo data
@@ -47,6 +48,44 @@ export function findApprovedParser(accountId: string, signature: string): Approv
     .get();
   if (!row) return null;
   return { ...row, spec: JSON.parse(row.spec) as ParserSpec };
+}
+
+/**
+ * A parser imported from a file (empty header signature, still a draft) that
+ * reads this upload cleanly. The wizard proposes it; importing with it is the
+ * owner's approval and stores a version with the real header signature.
+ */
+export function findImportedParser(accountId: string, raw: string): (ApprovedParser & { imported: true }) | null {
+  const rows = getDb()
+    .select({
+      id: parsers.id,
+      version: parsers.version,
+      prompt: parsers.prompt,
+      spec: parsers.spec,
+      headerSignature: parsers.headerSignature,
+      model: parsers.model,
+    })
+    .from(parsers)
+    .where(and(eq(parsers.accountId, accountId), eq(parsers.status, "draft"), eq(parsers.headerSignature, "")))
+    .orderBy(desc(parsers.version))
+    .all();
+  for (const row of rows) {
+    let spec: ParserSpec;
+    try {
+      const parsed = parserSpecSchema.safeParse(JSON.parse(row.spec));
+      if (!parsed.success) continue;
+      spec = parsed.data;
+    } catch {
+      continue;
+    }
+    const result = applyParserSpec(raw, spec);
+    if (result.transactions.length > 0 && !hasBlockingAnomalies(result)) return { ...row, spec, imported: true };
+  }
+  return null;
+}
+
+function proposedParser(accountId: string, signature: string, raw: string) {
+  return findApprovedParser(accountId, signature) ?? findImportedParser(accountId, raw);
 }
 
 function guessPayload(raw: string) {
@@ -108,7 +147,7 @@ export function storeStatement(input: {
       sheets: input.converted.sheets ?? [],
       encoding: input.converted.encoding ?? null,
       ...payload,
-      approvedParser: findApprovedParser(existing.accountId, guess.signature),
+      approvedParser: proposedParser(existing.accountId, guess.signature, existing.raw),
     };
   }
 
@@ -137,7 +176,7 @@ export function storeStatement(input: {
     sheets: input.converted.sheets ?? [],
     encoding: input.converted.encoding ?? null,
     ...payload,
-    approvedParser: findApprovedParser(input.accountId, guess.signature),
+    approvedParser: proposedParser(input.accountId, guess.signature, raw),
   };
 }
 
@@ -156,6 +195,8 @@ export type ImportOutcome = {
   parserId: string;
   version: number;
   stats: ReturnType<typeof applyParserSpec>["stats"];
+  /** Opening and closing balance, read from the file's balance column when it is consistent. */
+  balances: StatementBalances;
 };
 
 /**
@@ -253,5 +294,6 @@ export function importStatement(input: { statementId: string; prompt: string; sp
     .where(eq(statements.id, statement.id))
     .run();
 
-  return { report, parserId, version, stats: parsed.stats };
+  const balances = autofillStatementBalances(statement.id, parsed.transactions);
+  return { report, parserId, version, stats: parsed.stats, balances };
 }
