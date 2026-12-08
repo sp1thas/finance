@@ -5,6 +5,8 @@ import { getDb } from "@/db";
 import { accounts, statements, transactions } from "@/db/schema";
 import { Badge, ButtonLink, Card, CardBody, CardHeader, EmptyState, PageHeader, Stat } from "@/components/ui/primitives";
 import { money, moneyRounded, displayDate, percent, plural } from "@/lib/format";
+import { OnboardingChecklist } from "@/components/onboarding-checklist";
+import { onboardingStatus } from "@/lib/server/onboarding";
 import { loadUnreviewedClusters } from "@/lib/server/review";
 import { resolveApiKey } from "@/lib/settings";
 
@@ -39,6 +41,7 @@ export default function DashboardPage() {
       status: statements.status,
       rowCount: statements.rowCount,
       createdAt: statements.createdAt,
+      isDemo: statements.isDemo,
       org: accounts.org,
       person: accounts.person,
       type: accounts.type,
@@ -52,6 +55,9 @@ export default function DashboardPage() {
   const clusters = loadUnreviewedClusters().slice(0, 6);
   const accountCount = db.select({ value: count() }).from(accounts).get()?.value ?? 0;
   const hasKey = Boolean(resolveApiKey());
+  const onboarding = onboardingStatus();
+  const checklist =
+    !onboarding.complete || onboarding.demoLoaded ? <OnboardingChecklist status={onboarding} /> : null;
 
   if (total === 0 && accountCount === 0) {
     return (
@@ -61,9 +67,10 @@ export default function DashboardPage() {
           title="Parse a statement, then teach the ledger your taste"
           description="Upload a CSV with a little context. An LLM writes the parser as a prompt you can read and edit, the app dedupes by transaction id, and every categorisation you make can become a rule."
         />
+        {checklist}
         <EmptyState
           title="Nothing imported yet"
-          description="Create your first account and drop in a statement. Parsing works without an API key; the AI refinement and categorisation need one."
+          description="Create your first account and drop in a statement, or load the demo data above. Parsing works without an API key; the AI refinement and categorisation need one."
           action={<ButtonLink href="/import" variant="primary">Import a statement</ButtonLink>}
         />
       </>
@@ -85,6 +92,8 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      {checklist}
 
       {!hasKey ? (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-warn/25 bg-warn-dim/50 px-4 py-3 text-[13px] text-warn">
@@ -168,7 +177,10 @@ export default function DashboardPage() {
                   <li key={row.id} className="px-5 py-3">
                     <div className="flex items-center justify-between gap-3">
                       <span className="min-w-0 truncate text-[13px] text-ink">{row.filename}</span>
-                      <Badge tone={row.status === "imported" ? "accent" : "neutral"}>{row.status}</Badge>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {row.isDemo ? <Badge tone="info">Demo</Badge> : null}
+                        <Badge tone={row.status === "imported" ? "accent" : "neutral"}>{row.status}</Badge>
+                      </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[12px] text-faint">
                       <span>

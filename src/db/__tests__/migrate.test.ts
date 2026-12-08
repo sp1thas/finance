@@ -167,6 +167,7 @@ describe("migrations", () => {
       4: "edff6bfdb93f",
       5: "527b4a2f78bd",
       6: "4cbc09333c2a",
+      7: "3c4b97eae94f",
     };
     const actual = Object.fromEntries(
       MIGRATIONS.map((m) => [m.version, createHash("sha256").update(m.sql).digest("hex").slice(0, 12)]),

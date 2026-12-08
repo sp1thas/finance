@@ -10,6 +10,8 @@ export const accounts = sqliteTable(
     type: text("type").notNull(),
     currency: text("currency").notNull().default("EUR"),
     createdAt: text("created_at").notNull(),
+    /** Created by "Load demo data"; removed in one action with everything that hangs off it. */
+    isDemo: integer("is_demo", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [uniqueIndex("accounts_identity").on(t.org, t.person, t.type, t.currency)],
 );
@@ -55,6 +57,8 @@ export const statements = sqliteTable(
     report: text("report"), // JSON import report
     createdAt: text("created_at").notNull(),
     importedAt: text("imported_at"),
+    /** One of the synthetic demo statements, not something the owner uploaded. */
+    isDemo: integer("is_demo", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     uniqueIndex("statements_file_hash").on(t.fileHash),
