@@ -1,0 +1,105 @@
+name: arm64
+
+# The closest CI gets to a Raspberry Pi 5: a native arm64 runner. Builds better-sqlite3 from
+# source, runs the test suite, then times real imports of the synthetic fixtures (plus a larger
+# generated statement) against `npm start` and against the arm64 Docker image.
+# Timings land in the job summary. They are not Pi numbers; see docs/raspberry-pi.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Runner
+        run: |
+          {
+            echo "### arm64 runner"
+            echo ""
+            echo "- $(uname -m), $(nproc) CPUs, $(free -h | awk '/^Mem:/ {print $2}') RAM"
+            echo "- CPU: $(lscpu | sed -n 's/^Model name: *//p' | head -n1)"
+            echo "- Node $(node --version), npm $(npm --version)"
+            echo ""
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: npm ci
+        run: |
+          start=$SECONDS
+          npm ci
+          echo "- \`npm ci\`: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: better-sqlite3 prebuilt binary loads
+        run: node -e "new (require('better-sqlite3'))(':memory:').prepare('select 1').get(); console.log('prebuilt OK')"
+      - name: Build better-sqlite3 from source (the fallback documented for the Pi)
+        working-directory: node_modules/better-sqlite3
+        run: |
+          start=$SECONDS
+          # node-gyp bundled with npm, headers from the installed Node (no download).
+          node "$(npm prefix -g)/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js" rebuild \
+            --release --force_build=1 --nodedir="$(dirname "$(dirname "$(command -v node)")")"
+          test -f build/Release/better_sqlite3.node
+          node -e "new (require('./'))(':memory:').prepare('select 1').get(); console.log('source build OK')"
+          echo "- better-sqlite3 source build: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test suite (against the source-built addon)
+        run: |
+          start=$SECONDS
+          npm test
+          echo "- \`npm test\`: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: next build
+        run: |
+          start=$SECONDS
+          npm run build
+          echo "- \`npm run build\`: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+      - name: Time imports against npm start
+        run: |
+          export TXN_HOME="$RUNNER_TEMP/pennyloom-native"
+          mkdir -p "$TXN_HOME"
+          npm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          server=$!
+          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3000 --label "native arm64, npm start"
+          rss=$(ps -eo rss=,args= | grep -E '[n]ext' | awk '{ total += $1 } END { print int(total / 1024) }')
+          echo "- server RSS after the imports (all next processes): ${rss} MiB" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          kill "$server" || true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the arm64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          push: false
+          tags: pennyloom:arm64
+          cache-from: type=gha,scope=pennyloom-arm64
+      - name: Time imports inside the arm64 image (read-only, hardened)
+        run: |
+          docker run -d --name pennyloom-bench \
+            --read-only --tmpfs /tmp:size=64m,mode=1777 \
+            --tmpfs /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -v pennyloom-bench:/data -p 127.0.0.1:3001:3000 pennyloom:arm64
+          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3001 --label "docker arm64 image"
+          echo "- container memory after the imports: $(docker stats --no-stream --format '{{.MemUsage}}' pennyloom-bench)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Server logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/server.log" || true
+          docker logs pennyloom-bench || true

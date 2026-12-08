@@ -12,7 +12,7 @@ Local-first app that turns bank statements — **CSV or Excel** — into one cat
 
 ## Quick start
 
-Requires Node 22 or newer and no database server.
+Requires Node 22 or newer and no database server. Running it on a Raspberry Pi 5? See [docs/raspberry-pi.md](docs/raspberry-pi.md).
 
 ```bash
 npm install
@@ -184,6 +184,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | `npm run build` / `npm start` | production build and server |
 | `npm test` | vitest: parser, values, dedup, rules engine, import, every API route (including sign-in, session and same-origin behaviour), MCP auth, tools, resources and prompts, export, AI tasks against a mocked OpenRouter, transfers, analytics, context, ingest, synthetic bank fixtures. Tests never touch the network. |
 | `node scripts/generate-fixtures.mjs` | regenerate the synthetic statements in `fixtures/statements/` |
+| `npx tsx scripts/import-benchmark.ts --url <server>` | time real imports of the synthetic fixtures plus a generated 5,000-row statement against a fresh running server (native or Docker); CI runs it on arm64 |
 | `npm run test:coverage` | the tests with a v8 coverage report; fails below the thresholds in `vitest.config.ts` (CI runs this) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run backup` | snapshot the database into `$TXN_HOME/backups/` (`-- --config out.json` also writes the config JSON) |
