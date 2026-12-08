@@ -1,5 +1,6 @@
 import { PublicError } from "@/lib/errors";
 import ExcelJS from "exceljs";
+import type { CsvEncoding } from "@/lib/ingest/encodings";
 import { inspectXlsxArchive, XLSX_LIMITS } from "@/lib/ingest/limits";
 
 export type IngestSource = "csv" | "xlsx";
@@ -8,7 +9,16 @@ export type IngestResult = {
   csv: string;
   source: IngestSource;
   sheetName?: string;
+  /** Names of the workbook's non-empty sheets, in order, for the sheet picker. */
+  sheets?: string[];
   encoding?: string;
+};
+
+export type IngestOptions = {
+  /** Sheet to read from a workbook; the first non-empty sheet when omitted. */
+  sheet?: string;
+  /** Encoding of a CSV; `auto` (the default) guesses. */
+  encoding?: CsvEncoding;
 };
 
 /** xlsx is a zip (PK), legacy xls is an OLE compound file. */
@@ -33,10 +43,13 @@ export function looksLikeSpreadsheet(
 }
 
 /**
- * UTF-8 when the bytes are valid UTF-8 (a literal U+FFFD in the file is kept),
- * otherwise Windows-1253, which Greek bank exports often use. Never throws.
+ * With `auto`: UTF-8 when the bytes are valid UTF-8 (a literal U+FFFD in the
+ * file is kept), otherwise Windows-1253, which Greek bank exports often use.
+ * An explicit encoding is applied as is; bytes it cannot map become U+FFFD.
+ * Never throws.
  */
-export function decodeText(buffer: Buffer): { text: string; encoding: string } {
+export function decodeText(buffer: Buffer, encoding: CsvEncoding = "auto"): { text: string; encoding: string } {
+  if (encoding !== "auto") return { text: new TextDecoder(encoding).decode(buffer), encoding };
   try {
     return { text: new TextDecoder("utf-8", { fatal: true }).decode(buffer), encoding: "utf-8" };
   } catch {
@@ -80,11 +93,12 @@ function escapeCsv(value: string): string {
 }
 
 /**
- * Turns an uploaded file into CSV text. Spreadsheets are flattened to their
- * first non-empty sheet; dates become ISO so the parser does not have to
- * guess Excel's serial numbers.
+ * Turns an uploaded file into CSV text. Spreadsheets are flattened to the
+ * chosen sheet (by default the first non-empty one); dates become ISO so the
+ * parser does not have to guess Excel's serial numbers. CSV text is decoded
+ * with the chosen encoding, or guessed.
  */
-export async function fileToCsv(buffer: Buffer, filename: string): Promise<IngestResult> {
+export async function fileToCsv(buffer: Buffer, filename: string, options: IngestOptions = {}): Promise<IngestResult> {
   if (filename.toLowerCase().endsWith(".xlsm")) {
     throw new PublicError("Macro-enabled workbooks (.xlsm) are not supported. Save the sheet as .xlsx or CSV first.", 415);
   }
@@ -99,12 +113,18 @@ export async function fileToCsv(buffer: Buffer, filename: string): Promise<Inges
     const workbook = new ExcelJS.Workbook();
     // exceljs types Buffer without @types/node's generics; the value is the same.
     await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
-    const sheet =
-      workbook.worksheets.find((candidate) => candidate.rowCount > 0) ?? workbook.worksheets[0];
-    if (!sheet) throw new PublicError("The workbook has no sheets");
     if (workbook.worksheets.length > XLSX_LIMITS.maxSheets) {
       throw new PublicError(`That workbook has more than ${XLSX_LIMITS.maxSheets} sheets`, 422);
     }
+    const sheets = workbook.worksheets.filter((candidate) => candidate.rowCount > 0).map((candidate) => candidate.name);
+    let sheet: ExcelJS.Worksheet | undefined;
+    if (options.sheet) {
+      sheet = workbook.worksheets.find((candidate) => candidate.name === options.sheet);
+      if (!sheet) throw new PublicError(`That workbook has no sheet named “${options.sheet}”`, 422);
+    } else {
+      sheet = workbook.worksheets.find((candidate) => candidate.rowCount > 0) ?? workbook.worksheets[0];
+    }
+    if (!sheet) throw new PublicError("The workbook has no sheets");
     if (sheet.rowCount > XLSX_LIMITS.maxRows || sheet.rowCount * Math.max(sheet.columnCount, 1) > XLSX_LIMITS.maxCells) {
       throw new PublicError("That sheet is too large to import (limits: 50,000 rows and 1,000,000 cells)", 422);
     }
@@ -119,9 +139,9 @@ export async function fileToCsv(buffer: Buffer, filename: string): Promise<Inges
       lines.push(cells.join(","));
     });
 
-    return { csv: lines.join("\n"), source: "xlsx", sheetName: sheet.name };
+    return { csv: lines.join("\n"), source: "xlsx", sheetName: sheet.name, sheets };
   }
 
-  const { text, encoding } = decodeText(buffer);
+  const { text, encoding } = decodeText(buffer, options.encoding);
   return { csv: text.replace(/^\uFEFF/, ""), source: "csv", encoding };
 }
