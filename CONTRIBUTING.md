@@ -16,12 +16,12 @@ Data lives outside the repo at `$TXN_HOME` (default `~/finance-data`). See [READ
 ## Before you open a pull request
 
 ```bash
-npm test
+npm run test:coverage   # or npm test while iterating
 npm run typecheck
 npm run build
 ```
 
-All three must pass.
+All three must pass. CI fails when coverage of the server-side code (`src/lib`, `src/app/api`, `src/proxy.ts`, `src/db`) drops below the thresholds in `vitest.config.ts` (statements 84%, branches 74%, functions 83%, lines 86%). Raise them when coverage grows; do not lower them to land a change.
 
 ### Writing tests
 
@@ -30,6 +30,7 @@ Tests live in `src/lib/__tests__/` (vitest). Shared helpers are in `src/lib/__te
 - `useTempHome(name)` points `TXN_HOME` at a fresh temp folder; call it in `beforeAll` before importing anything that touches `@/db`, so every file gets its own SQLite database.
 - `jsonRequest(method, path, body)` builds a same-origin request for calling a route handler directly; `routeParams({ id })` builds the `params` argument of dynamic routes.
 - `mockOpenRouter(reply)` replaces `fetch` with a fake OpenRouter. Never call a real model: `src/test-setup.ts` makes any unstubbed `fetch` throw.
+- `src/lib/__tests__/fuzz.test.ts` fuzzes the parser spec, spec application, value parsing and CSV decoding with fast-check. Runs are bounded (300 per property, 8 s cap) so CI stays fast. Dig deeper locally with `FUZZ_RUNS=20000 npx vitest run fuzz`; replay a failure with the seed fast-check prints: `FUZZ_SEED=<seed> npx vitest run fuzz`. Turn every counterexample into a regression test.
 
 Route handlers are called directly; sign-in and same-origin checks live in `src/proxy.ts` and are tested there.
 

@@ -65,7 +65,7 @@ describe("chatJson", () => {
 
   it("strips fences, repairs trailing commas and smart quotes", async () => {
     withKey();
-    mockOpenRouter(() => "Sure! ```json\n{ “answer”: 7, }\n```");
+    mockOpenRouter(() => "Sure! ```json\n{ \u201canswer\u201d: 7, }\n```");
     expect((await client.chatJson({ task: "rule", system: "s", user: "u", schema: schemaUnderTest })).data).toEqual({ answer: 7 });
   });
 
