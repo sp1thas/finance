@@ -144,6 +144,16 @@ describe("after setup", () => {
     expect(loginPage.headers.get("x-middleware-request-x-pennyloom-bare")).toBe("1");
   });
 
+  it("renders the printable report without the app chrome, only when signed in", async () => {
+    const print = await edge("GET", "/reports/print", { cookie: validCookie() });
+    expect(passedThrough(print)).toBe(true);
+    expect(print.headers.get("x-middleware-request-x-pennyloom-bare")).toBe("1");
+    const reports = await edge("GET", "/reports", { cookie: validCookie() });
+    expect(reports.headers.get("x-middleware-request-x-pennyloom-bare")).toBeNull();
+    const anonymous = await edge("GET", "/reports/print");
+    expect(passedThrough(anonymous)).toBe(false);
+  });
+
   it("blocks cross-origin state changes even with a valid session", async () => {
     const attempts: Record<string, string>[] = [{ origin: "https://evil.example" }, {}, { referer: "https://evil.example/page" }, { origin: "null" }];
     for (const headers of attempts) {

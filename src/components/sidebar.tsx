@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Download,
   FileCode2,
+  FileText,
   FolderTree,
   LayoutGrid,
   ListFilter,
@@ -23,6 +24,7 @@ import { postJson } from "@/lib/client";
 const NAV = [
   { href: "/", label: "Overview", icon: LayoutGrid },
   { href: "/analytics", label: "Analytics", icon: ChartColumn },
+  { href: "/reports", label: "Reports", icon: FileText },
   { href: "/import", label: "Import", icon: Upload },
   { href: "/accounts", label: "Accounts", icon: Wallet },
   { href: "/review", label: "Review", icon: CheckCircle2 },
@@ -49,7 +51,7 @@ export function Sidebar({ uncategorized }: { uncategorized: number }) {
   };
 
   return (
-    <aside className="border-b border-line bg-panel/60 backdrop-blur md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r">
+    <aside className="print:hidden border-b border-line bg-panel/60 backdrop-blur md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r">
       <div className="flex h-full flex-col gap-6 px-4 py-5">
         <Link href="/" className="flex items-center gap-2.5 px-2">
           <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-[13px] font-bold text-[#04150c]">

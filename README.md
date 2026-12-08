@@ -179,6 +179,21 @@ Once a rule prompt is drafted, **Improve prompt** rewrites it against the projec
 
 Aggregation is a pure function in `src/lib/analytics/aggregate.ts`, covered by unit tests (bucketing across ISO week and year boundaries, gap filling, depth rollups, previous-period comparison). The page reads the filter state from the URL, so any view is linkable.
 
+## Reports
+
+`/reports` gives a **monthly** (`?month=YYYY-MM`) or **annual** (`?year=YYYY`) summary:
+
+- income, spend, net and consumption;
+- a weekly or monthly breakdown;
+- spend by category and the top merchants;
+- **budget versus actual**.
+
+Budget versus actual uses the same monthly windows and category subtrees as the caps in Context. For an annual report, each monthly cap is multiplied by the number of months covered, so a year still in progress counts only up to the current month.
+
+The figures come from the same rows and the same `aggregate` function as Analytics with its default options, so they reconcile with Analytics for the same range (tested). Matched internal transfers are never counted.
+
+**Print or save as PDF** opens `/reports/print`. It renders without the sidebar or other app chrome, in light print colours, and is ready for the browser's print dialog. Printing `/reports` directly also hides the chrome. The logic is in `src/lib/reports/summary.ts`.
+
 ## Categories
 
 COICOP 2018 under `Expenses`: division, group, class, then an optional leaf. The first three levels are fixed. New categories can only be added as leaves, from the Categories screen, and are immediately available to rules, the categoriser and the export. Division **00 (Non-Consumption)** holds interest credited, direct taxes and transfers; `Expenses:Excluded` holds cash, loan principal and donations. Neither division counts as consumption.
