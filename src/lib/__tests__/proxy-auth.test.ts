@@ -59,6 +59,8 @@ const API_ROUTES = [
   "/api/rules/test",
   "/api/settings",
   "/api/statements",
+  "/api/statements/x",
+  "/api/demo",
   "/api/suggest",
   "/api/transactions/x",
   "/api/transactions/bulk",

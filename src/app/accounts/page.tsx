@@ -1,3 +1,4 @@
+import { DeleteStatementButton } from "./delete-statement";
 import { DemoControls } from "@/components/demo-controls";
 import { Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { displayDate, plural } from "@/lib/format";
@@ -14,7 +15,7 @@ export default function AccountsPage() {
       <PageHeader
         eyebrow="Accounts"
         title="Where the statements come from"
-        description="One account per organisation, person and account type. Each statement you upload is kept with the account it belongs to."
+        description="One account per organisation, person and account type. Each statement you upload is kept with the account it belongs to; deleting one undoes its import."
         actions={
           accounts.length > 0 ? (
             <>
@@ -71,6 +72,11 @@ export default function AccountsPage() {
                           {displayDate(statement.importedAt ?? statement.createdAt)}
                         </div>
                       </div>
+                      <DeleteStatementButton
+                        statementId={statement.id}
+                        filename={statement.filename}
+                        transactionCount={statement.transactionCount}
+                      />
                     </li>
                   ))}
                 </ul>
