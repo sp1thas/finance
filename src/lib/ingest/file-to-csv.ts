@@ -1,5 +1,6 @@
 import { PublicError } from "@/lib/errors";
 import ExcelJS from "exceljs";
+import { inspectXlsxArchive, XLSX_LIMITS } from "@/lib/ingest/limits";
 
 export type IngestSource = "csv" | "xlsx";
 
@@ -16,7 +17,7 @@ export function looksLikeSpreadsheet(
   filename: string,
 ): IngestSource | "xls" | null {
   const name = filename.toLowerCase();
-  if (name.endsWith(".xlsx") || name.endsWith(".xlsm")) return "xlsx";
+  if (name.endsWith(".xlsx")) return "xlsx";
   if (name.endsWith(".xls")) return "xls";
   if (buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b) return "xlsx";
   if (
@@ -83,6 +84,9 @@ function escapeCsv(value: string): string {
  * guess Excel's serial numbers.
  */
 export async function fileToCsv(buffer: Buffer, filename: string): Promise<IngestResult> {
+  if (filename.toLowerCase().endsWith(".xlsm")) {
+    throw new PublicError("Macro-enabled workbooks (.xlsm) are not supported. Save the sheet as .xlsx or CSV first.", 415);
+  }
   const kind = looksLikeSpreadsheet(buffer, filename);
 
   if (kind === "xls") {
@@ -90,12 +94,19 @@ export async function fileToCsv(buffer: Buffer, filename: string): Promise<Inges
   }
 
   if (kind === "xlsx") {
+    inspectXlsxArchive(buffer);
     const workbook = new ExcelJS.Workbook();
     // exceljs types Buffer without @types/node's generics; the value is the same.
     await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     const sheet =
       workbook.worksheets.find((candidate) => candidate.rowCount > 0) ?? workbook.worksheets[0];
     if (!sheet) throw new PublicError("The workbook has no sheets");
+    if (workbook.worksheets.length > XLSX_LIMITS.maxSheets) {
+      throw new PublicError(`That workbook has more than ${XLSX_LIMITS.maxSheets} sheets`, 422);
+    }
+    if (sheet.rowCount > XLSX_LIMITS.maxRows || sheet.rowCount * Math.max(sheet.columnCount, 1) > XLSX_LIMITS.maxCells) {
+      throw new PublicError("That sheet is too large to import (limits: 50,000 rows and 1,000,000 cells)", 422);
+    }
 
     const lines: string[] = [];
     sheet.eachRow({ includeEmpty: false }, (row) => {

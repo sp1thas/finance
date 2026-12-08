@@ -3,21 +3,22 @@ import { getDb } from "@/db";
 import { accounts, parsers, statements } from "@/db/schema";
 import { fileHash } from "@/lib/dedup";
 import { fileToCsv } from "@/lib/ingest/file-to-csv";
+import { bufferBodyWithCap, MAX_UPLOAD_BYTES } from "@/lib/ingest/limits";
 import { ulid } from "@/lib/ids";
 import { guessSpec } from "@/lib/parser/guess";
+import { PublicError } from "@/lib/errors";
 import { bad, fail, json } from "@/lib/server/http";
-
-const MAX_BYTES = 6_000_000;
 
 export async function POST(request: Request) {
   try {
-    const form = await request.formData();
+    // Stop reading as soon as the body is too big, before anything is parsed or buffered whole.
+    const form = await (await bufferBodyWithCap(request)).formData();
     const file = form.get("file");
     const accountId = String(form.get("accountId") ?? "").trim();
 
     if (!(file instanceof File)) return bad("Attach a CSV or XLSX file");
     if (!accountId) return bad("Choose an account");
-    if (file.size > MAX_BYTES) return bad("That file is larger than 6 MB", 413);
+    if (file.size > MAX_UPLOAD_BYTES) return bad("That file is larger than 6 MB", 413);
 
     const db = getDb();
     const account = db.select().from(accounts).where(eq(accounts.id, accountId)).get();
@@ -28,7 +29,9 @@ export async function POST(request: Request) {
     try {
       converted = await fileToCsv(buffer, file.name || "");
     } catch (error) {
-      return bad(error instanceof Error ? error.message : "Could not read that file", 422);
+      if (error instanceof PublicError) return fail(error);
+      console.error("[import] could not read the uploaded file", error);
+      return bad("Could not read that file. Is it a CSV or a valid .xlsx workbook?", 422);
     }
     const raw = converted.csv;
     if (!raw.trim()) return bad("The file is empty");
