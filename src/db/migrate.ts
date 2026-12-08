@@ -240,6 +240,31 @@ CREATE TABLE budgets (
 );
 `,
   },
+  {
+    version: 6,
+    sql: `
+CREATE TABLE mcp_tokens (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  prefix TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT 'read',
+  created_at TEXT NOT NULL,
+  last_used_at TEXT,
+  revoked_at TEXT
+);
+
+CREATE TABLE mcp_audit (
+  id TEXT PRIMARY KEY,
+  token_id TEXT,
+  at TEXT NOT NULL,
+  method TEXT,
+  tool TEXT,
+  status INTEGER NOT NULL
+);
+CREATE INDEX mcp_audit_at ON mcp_audit (at);
+`,
+  },
 ];
 
 export function runMigrations(sqlite: Database.Database): void {

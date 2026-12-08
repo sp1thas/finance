@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { PageHeader } from "@/components/ui/primitives";
 import { currentMonth } from "@/lib/context/budgets";
-import { getMcpToken } from "@/lib/settings";
+import { listTokens, recentAudit } from "@/lib/mcp/tokens";
 import { budgetStatus, loadBudgets, loadHousehold, loadPeople } from "@/lib/server/context";
 import { terminalCategories } from "@/lib/server/categories";
 import { BudgetEditor } from "./budget-editor";
@@ -16,7 +16,8 @@ export default async function ContextPage() {
   const people = loadPeople();
   const budgets = loadBudgets();
   const status = budgetStatus(currentMonth());
-  const token = getMcpToken();
+  const tokens = listTokens();
+  const audit = recentAudit(8);
   const categories = terminalCategories();
 
   const headerList = await headers();
@@ -32,7 +33,7 @@ export default async function ContextPage() {
         description="Facts the transactions cannot tell: who earns what, how you live, and what you are aiming for. Exposed read-only over MCP so an advisor can reason with the numbers instead of guessing."
       />
 
-      <McpCard endpoint={endpoint} initialToken={token} />
+      <McpCard endpoint={endpoint} initialTokens={tokens} audit={audit} />
 
       <HouseholdForm
         household={{

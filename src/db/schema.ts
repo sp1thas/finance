@@ -276,3 +276,23 @@ export type Statement = typeof statements.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type Rule = typeof rules.$inferSelect;
+
+export const mcpTokens = sqliteTable("mcp_tokens", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  prefix: text("prefix").notNull(),
+  scope: text("scope").notNull().default("read"),
+  createdAt: text("created_at").notNull(),
+  lastUsedAt: text("last_used_at"),
+  revokedAt: text("revoked_at"),
+});
+
+export const mcpAudit = sqliteTable("mcp_audit", {
+  id: text("id").primaryKey(),
+  tokenId: text("token_id"),
+  at: text("at").notNull(),
+  method: text("method"),
+  tool: text("tool"),
+  status: integer("status").notNull(),
+});
