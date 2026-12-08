@@ -313,6 +313,7 @@ export type UncategorizedFilter = {
   accountId?: string;
   person?: string;
   status?: string;
+  source?: string;
   category?: string;
   vendor?: string;
   q?: string;
@@ -327,6 +328,7 @@ function transactionWhere(filter: Omit<UncategorizedFilter, "limit" | "offset">)
   if (filter.accountId) clauses.push(eq(transactions.accountId, filter.accountId));
   if (filter.person) clauses.push(eq(accounts.person, filter.person));
   if (filter.status && filter.status !== "all") clauses.push(eq(transactions.status, filter.status));
+  if (filter.source && filter.source !== "all") clauses.push(eq(transactions.source, filter.source));
   if (filter.category) {
     clauses.push(sql`${transactions.categoryPath} like ${`${filter.category}%`}`);
   }

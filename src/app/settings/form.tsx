@@ -209,7 +209,7 @@ export function SettingsForm({
             <span>
               <span className="block text-[12.5px] text-ink">Auto-accept confident AI suggestions</span>
               <span className="block text-[11px] leading-relaxed text-faint">
-                Approved when confidence is at least the threshold. Off means every suggestion waits in the queue.
+                Approved when confidence is at least the threshold and you have already approved that merchant under the same category; a merchant seen for the first time always waits for you. Off means every suggestion waits in the queue. Filter Transactions by source “AI” to review them.
               </span>
             </span>
           </label>

@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { rules, transactions } from "@/db/schema";
@@ -96,8 +96,10 @@ export async function POST(request: Request) {
       .map((rule) => ({ prompt: rule.promptText, categoryPath: rule.categoryPath }));
 
     const byIndex = new Map<number, string>();
+    const vendorByTransaction = new Map<string, string | null>();
     const records = remaining.map((row, index) => {
       byIndex.set(index, row.id);
+      vendorByTransaction.set(row.id, row.vendor ?? (vendorToken(row.counterparty || row.description) || null));
       return {
         index,
         date: row.postedAt,
@@ -129,8 +131,13 @@ export async function POST(request: Request) {
           if (!suggestion.valid) continue;
           const transactionId = byIndex.get(suggestion.index);
           if (!transactionId) continue;
+          // Auto-accept needs the owner's setting, a confident answer AND merchant memory: the owner has
+          // already approved this vendor under this very category. A first-seen merchant, or one the model
+          // wants to file differently, always waits for review, so bank text cannot talk its way past you.
           const autoAccept =
-            settings.autoAccept && suggestion.confidence >= settings.autoAcceptThreshold;
+            settings.autoAccept &&
+            suggestion.confidence >= settings.autoAcceptThreshold &&
+            hasApprovedHistory(vendorByTransaction.get(transactionId) ?? null, suggestion.categoryPath, transactionId);
           const outcome = categorizeTransaction({
             transactionId,
             categoryPath: suggestion.categoryPath,
@@ -174,4 +181,24 @@ export async function POST(request: Request) {
   } catch (error) {
     return fail(error);
   }
+}
+
+/** True when the owner already approved another transaction of this vendor under this category. */
+function hasApprovedHistory(vendor: string | null, categoryPath: string, exceptId: string): boolean {
+  if (!vendor) return false;
+  const row = getDb()
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.vendor, vendor),
+        eq(transactions.categoryPath, categoryPath),
+        eq(transactions.status, "approved"),
+        or(isNull(transactions.source), ne(transactions.source, "ai")), // the owner's decisions, not earlier auto-accepts
+        ne(transactions.id, exceptId),
+      ),
+    )
+    .limit(1)
+    .get();
+  return Boolean(row);
 }

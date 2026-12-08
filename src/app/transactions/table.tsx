@@ -28,6 +28,7 @@ export type TableRow = {
 export type Filters = {
   q: string;
   status: string;
+  source: string;
   accountId: string;
   person: string;
   category: string;
@@ -142,6 +143,7 @@ export function TransactionsTable({
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
     if (filters.status && filters.status !== "all") params.set("status", filters.status);
+    if (filters.source && filters.source !== "all") params.set("source", filters.source);
     if (filters.accountId) params.set("accountId", filters.accountId);
     if (filters.person) params.set("person", filters.person);
     if (filters.category) params.set("category", filters.category);
@@ -167,6 +169,13 @@ export function TransactionsTable({
             <option value="suggested">Suggested</option>
             <option value="approved">Approved</option>
             <option value="excluded">Excluded</option>
+          </Select>
+          <Select name="source" defaultValue={filters.source || "all"} wrapperClassName="w-[130px]" title="Who decided: filter to the AI's suggestions and auto-accepted rows to review or undo them">
+            <option value="all">Any source</option>
+            <option value="ai">AI</option>
+            <option value="rule">Rule</option>
+            <option value="memory">Memory</option>
+            <option value="manual">Manual</option>
           </Select>
           <Select name="accountId" defaultValue={filters.accountId} wrapperClassName="w-[210px]">
             <option value="">All accounts</option>
