@@ -46,7 +46,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
    - *categorise:* for each transaction in a batch the date, absolute amount, currency, description and counterparty; the list of allowed category paths; up to 25 of your approved rules; optional guidance text;
    - *rules:* the rule sentence you typed or an example set of descriptions, counterparties, vendors and amounts, the category list and your account labels;
    - *parser:* the header and up to 25 sample rows (cells cut at 120 characters) of a statement, the account's bank name, person, type and currency, and your notes.
-   Names of household members appear only if they are in those fields. Nothing is sent without you pressing a button that calls the model, and the whole app works without a key apart from these three tasks.
+   Names of household members appear only if they are in those fields. Nothing is sent without you pressing a button that calls the model; that button first shows the exact request body and its estimated cost. Optional redaction replaces IBANs, account numbers and owner-entered names with placeholders before sending and restores them locally (see [ai-data-flow.md](ai-data-flow.md)). The whole app works without a key apart from these three tasks.
 4. **Model to app.** Output is untrusted: zod-validated, retried once, and constrained to existing category paths. It lands as `suggested`; a rule is `proposed` until you approve it.
 5. **App to MCP clients.** `/api/mcp` is read-only, needs a live named token, is rate limited per token and logged by method and tool name.
 6. **App to spreadsheet.** The exported CSV neutralises cells that a spreadsheet would run as a formula.
@@ -88,7 +88,7 @@ Stated plainly, because they are real:
 - **Plaintext at rest.** `db.sqlite`, the stored statement CSVs and the OpenRouter key are not encrypted. Anyone or anything that can read `$TXN_HOME` can read the ledger. Use full-disk encryption and file permissions; encryption in the app is not planned for the beta.
 - **A compromised machine or browser** defeats everything here.
 - **Auto-accept** (off by default): when enabled it only approves a merchant you have already approved under the same category (earlier AI auto-accepts do not count), so injected bank text cannot get a first-seen merchant approved unreviewed (sp1thas/pennyloom#77). A merchant you already trust can still be mis-filed within that category history, and a hostile description that looks like a trusted merchant's token shares its history; review the "AI" source filter occasionally.
-- **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, or categorise by hand and rules only.
+- **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, turn on redaction, use a local endpoint, or categorise by hand and rules only.
 - **No security headers yet** (CSP, frame options) beyond what Next.js sets by default.
 - **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
 - **Single process throttling and rate limits** reset when the app restarts.

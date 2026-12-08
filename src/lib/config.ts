@@ -42,6 +42,8 @@ export type Settings = {
   reviewBatchSize: number;
   /** Monthly (UTC calendar month) cap on known model spend in USD; null means no cap. */
   monthlySpendCapUsd: number | null;
+  /** Replace IBANs, account numbers and the household's names with placeholders before sending. */
+  redactBeforeSending: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -53,4 +55,5 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAcceptThreshold: 0.9,
   reviewBatchSize: 40,
   monthlySpendCapUsd: null,
+  redactBeforeSending: false,
 };

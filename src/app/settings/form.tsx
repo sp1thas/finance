@@ -16,6 +16,7 @@ export type SettingsState = {
   autoAccept: boolean;
   autoAcceptThreshold: number;
   reviewBatchSize: number;
+  redactBeforeSending: boolean;
 };
 
 export function SettingsForm({
@@ -274,6 +275,37 @@ export function SettingsForm({
               Save model settings
             </Button>
           </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Privacy"
+          description="What leaves this machine. Every AI button shows the exact request before it is sent."
+          actions={<Badge tone={settings.redactBeforeSending ? "accent" : "neutral"}>{settings.redactBeforeSending ? "redaction on" : "redaction off"}</Badge>}
+        />
+        <CardBody>
+          <label className="flex items-start gap-3 rounded-lg border border-line bg-panel2/30 p-3">
+            <input
+              type="checkbox"
+              checked={settings.redactBeforeSending}
+              onChange={(event) => {
+                update("redactBeforeSending", event.target.checked);
+                void save({ redactBeforeSending: event.target.checked });
+              }}
+              disabled={busy !== null}
+              className="mt-0.5 h-4 w-4 accent-[#6fe3a1]"
+            />
+            <span>
+              <span className="block text-[12.5px] text-ink">Redact IBANs, account numbers and names before sending</span>
+              <span className="block text-[11px] leading-relaxed text-faint">
+                IBANs, card- and account-number-like digit runs, and the names you entered for accounts, people and the
+                household are replaced with placeholders such as [IBAN_1] or [NAME_1]; the model&apos;s answer is restored
+                locally. Merchant names stay visible. Transfers to family members become harder for the model to recognise,
+                so expect a few more of them in the review queue.
+              </span>
+            </span>
+          </label>
         </CardBody>
       </Card>
 

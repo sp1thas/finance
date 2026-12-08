@@ -42,6 +42,7 @@ export function getSettings(): Settings {
       typeof values.monthlySpendCapUsd === "number" && values.monthlySpendCapUsd >= 0
         ? values.monthlySpendCapUsd
         : DEFAULT_SETTINGS.monthlySpendCapUsd,
+    redactBeforeSending: Boolean(values.redactBeforeSending ?? DEFAULT_SETTINGS.redactBeforeSending),
   };
 }
 
