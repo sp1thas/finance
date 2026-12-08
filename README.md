@@ -127,7 +127,7 @@ UTF-8 with a BOM so Excel reads Greek text correctly. Amounts are signed decimal
 | `npm test` | vitest: value parsing, spec guessing, spec application, dedup, duplicates, transfers, analytics, context, headers, ingest |
 | `npm run typecheck` | `tsc --noEmit` |
 
-Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step.
+Migrations are applied automatically on first database access (`src/db/migrate.ts`); there is no separate step. The ordered migrations in `src/db/migrate.ts` are the single source of truth for the database shape; `src/db/schema.ts` mirrors them for Drizzle, and a test fails when the two drift apart. To change the schema, edit `schema.ts`, append a migration with the next `user_version`, and run `npm test`.
 
 ## Notes
 

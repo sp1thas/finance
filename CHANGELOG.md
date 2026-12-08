@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Schema drift guard: the hand-written migrations in `src/db/migrate.ts` are the single source of truth. A test builds a database from them and compares tables, columns, types, defaults, indexes and foreign keys with what `src/db/schema.ts` declares, so changing `schema.ts` without a migration fails CI. Further tests upgrade a database from every earlier `user_version` and check it ends identical to a fresh one with its rows intact, and pin released migrations so they cannot be edited in place.
 - `docs/threat-model.md`: assets, actors, trust boundaries, exactly what is sent to OpenRouter, each threat mapped to its mitigation and issue, the exposed-server checklist and honest residual risks.
 - AGPL-3.0 licence.
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
@@ -20,6 +21,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Rule regexes are guarded against ReDoS: patterns over 200 characters, with nested or repeated unbounded groups, quantified alternation or backreferences are rejected with a clear validation error, and a regex only sees the first 1,000 characters of text. A stored rule that already holds an unsafe pattern simply stops matching.
 - Unexpected server errors return a generic message with an error id (`Something went wrong (error id …)`); the full error is logged server-side under that id, so no stack, path or SQL text reaches the browser. Expected problems (validation, unsupported file type) keep their readable messages.
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
+
+### Fixed
+- `schema.ts` now declares the `mcp_audit_at` index that the migrations already create.
 
 ### Changed
 - `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.

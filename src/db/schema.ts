@@ -288,11 +288,15 @@ export const mcpTokens = sqliteTable("mcp_tokens", {
   revokedAt: text("revoked_at"),
 });
 
-export const mcpAudit = sqliteTable("mcp_audit", {
-  id: text("id").primaryKey(),
-  tokenId: text("token_id"),
-  at: text("at").notNull(),
-  method: text("method"),
-  tool: text("tool"),
-  status: integer("status").notNull(),
-});
+export const mcpAudit = sqliteTable(
+  "mcp_audit",
+  {
+    id: text("id").primaryKey(),
+    tokenId: text("token_id"),
+    at: text("at").notNull(),
+    method: text("method"),
+    tool: text("tool"),
+    status: integer("status").notNull(),
+  },
+  (t) => [index("mcp_audit_at").on(t.at)],
+);
