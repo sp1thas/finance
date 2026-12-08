@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Reports (`/reports`): a monthly or annual summary.
+  - Contents: income, spend, net and consumption; a weekly or monthly breakdown; spend by category; top merchants.
+  - Budget versus actual: it uses the existing monthly budget windows, with caps scaled by the number of months covered.
+  - Built on the Analytics aggregation with its default options. A test checks that the totals reconcile with Analytics and with the Context budget screen.
+  - Internal transfers are excluded.
+  - A print and PDF view (`/reports/print`) renders without the app chrome: the proxy marks it as a bare page, and print CSS switches to light colours and hides the sidebar and controls.
 - Greek 30% e-spending tracker (`/e-spending`, `GET`/`PATCH /api/espending`). For each person it estimates the year to date against the requirement of ΚΦΕ άρθρο 15 παρ. 6:
   - The requirement is 30% of income, at most €20,000 of spending. Income comes from Context, or from a taxable income set on the tracker.
   - It shows the shortfall, the 22% extra tax on it, an alert such as "€X short, N weeks left", and the amount needed per week.

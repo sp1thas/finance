@@ -6,6 +6,8 @@ import { isConfigured, seedPasswordFromEnv, sessionSecret } from "@/lib/auth/sto
 
 const PUBLIC_PAGES = new Set(["/login", "/setup"]);
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/setup"]);
+/** Signed-in pages that render without the app chrome, such as the printable report. */
+const BARE_PAGES = new Set(["/reports/print"]);
 /** The MCP endpoint is for non-browser clients and has its own bearer token. */
 const MCP_ENDPOINT = "/api/mcp";
 /** Container healthcheck: unauthenticated, answers only `{ ok }` (src/app/api/health/route.ts). */
@@ -53,7 +55,9 @@ async function guard(request: NextRequest) {
 
   if (isPublic) return withBareLayout(request);
 
-  if (verifySessionToken(sessionSecret(), request.cookies.get(SESSION_COOKIE)?.value)) return forward(request, false);
+  if (verifySessionToken(sessionSecret(), request.cookies.get(SESSION_COOKIE)?.value)) {
+    return forward(request, BARE_PAGES.has(pathname));
+  }
 
   if (isApi) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const login = new URL("/login", request.url);

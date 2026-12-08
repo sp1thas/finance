@@ -43,9 +43,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <body>
         {!isLoopbackHost(host) && <ExposureBanner host={host ?? ""} />}
-        <div className="min-h-screen md:grid md:grid-cols-[224px_minmax(0,1fr)]">
+        <div className="min-h-screen md:grid md:grid-cols-[224px_minmax(0,1fr)] print:block">
           <Sidebar uncategorized={uncategorized} />
-          <main className="min-w-0 px-5 py-8 md:px-10 md:py-10">
+          <main className="min-w-0 px-5 py-8 md:px-10 md:py-10 print:p-0">
             <div className="mx-auto w-full max-w-[1180px]">{children}</div>
           </main>
         </div>

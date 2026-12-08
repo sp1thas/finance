@@ -75,3 +75,46 @@
 @utility text-balance {
   text-wrap: balance;
 }
+
+/* Printable reports: light colours on paper and in the /reports/print sheet. */
+.print-sheet {
+  --color-canvas: #ffffff;
+  --color-panel: #ffffff;
+  --color-panel2: #f4f4f5;
+  --color-line: #d9d9de;
+  --color-line-strong: #a1a1aa;
+  --color-ink: #111114;
+  --color-muted: #52525b;
+  --color-faint: #71717a;
+  --color-warn: #a15c07;
+  --color-danger: #b42318;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  color-scheme: light;
+}
+
+@media print {
+  html {
+    color-scheme: light;
+  }
+  :root,
+  body {
+    --color-canvas: #ffffff;
+    --color-panel: #ffffff;
+    --color-panel2: #f4f4f5;
+    --color-line: #d9d9de;
+    --color-line-strong: #a1a1aa;
+    --color-ink: #111114;
+    --color-muted: #52525b;
+    --color-faint: #71717a;
+    --color-warn: #a15c07;
+    --color-danger: #b42318;
+    background: #ffffff !important;
+  }
+  .print-sheet {
+    padding: 0;
+  }
+  @page {
+    margin: 14mm;
+  }
+}
