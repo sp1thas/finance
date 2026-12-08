@@ -1,0 +1,27 @@
+# Keep the build context to what the image needs, and never ship local data or secrets.
+.git
+.github
+.claude
+node_modules
+.next
+out
+build
+coverage
+*.log
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Local data and secrets
+data
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+.env*
+
+# Not needed in the image
+ROADMAP.md
+Dockerfile
+docker-compose.yml
+.dockerignore

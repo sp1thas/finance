@@ -67,6 +67,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 | T10 | A vulnerable dependency in the upload path (zip slip in `unzipper`) | Override to a patched release; `npm audit` gates CI | sp1thas/pennyloom#71 |
 | T11 | Running on an unsupported Node crashes or misbehaves | Node 22 declared in `engines`, `.nvmrc`, README | sp1thas/pennyloom#69 |
 | T12 | Supply-chain and CI tampering | Actions pinned by SHA, Dependabot, CodeQL, signed-tag releases, branch protection | sp1thas/pennyloom#3, #5, #6 |
+| T13 | A compromised app process in the container writes outside its data or escalates | Non-root user, read-only root filesystem, no capabilities, `no-new-privileges`, base image pinned by digest; images pushed to GHCR only from signed `v*` tags | sp1thas/pennyloom#21 |
 
 ## When it is exposed
 
@@ -75,7 +76,9 @@ If you run it for other devices (home server, VPN, container), you are moving fr
 - Put it behind a reverse proxy that terminates HTTPS. The password, the session cookie and the ledger would otherwise cross the network in clear text.
 - The session cookie gets the `Secure` flag only when the request is HTTPS; the loopback banner can be hidden by a proxy that rewrites `Host`. Do not rely on it.
 - Login throttling is process-wide, not per client, so a determined guesser can lock you out for up to 15 minutes. Use a long password and rate limit at the proxy.
-- `/api/mcp` is the one route outside the password. Treat its tokens like passwords and keep the rate limit low.
+- `/api/mcp` is the one route outside the password that reaches data. Treat its tokens like passwords and keep the rate limit low.
+- `GET /api/health` is also outside the password, for container healthchecks. It answers only `{"ok":true}` (or `{"ok":false}` with 503 when the database cannot be opened): no version, path, count or error text.
+- The Docker image runs as an unprivileged user (uid 1000) and the compose file adds a read-only root filesystem, `cap_drop: [ALL]`, `no-new-privileges` and a port published on `127.0.0.1` only. Keep those if you change the setup.
 - There is no multi-user model: anyone who signs in sees everything.
 
 ## Residual risks

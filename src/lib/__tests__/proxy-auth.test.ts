@@ -163,6 +163,13 @@ describe("after setup", () => {
     expect((await edge("POST", "/api/mcp/tokens", { origin: "https://claude.example" })).status).toBe(403);
   });
 
+  it("lets only reads of the health endpoint through without a session", async () => {
+    expect(passedThrough(await edge("GET", "/api/health"))).toBe(true);
+    expect(passedThrough(await edge("HEAD", "/api/health"))).toBe(true);
+    expect((await edge("POST", "/api/health", SAME_ORIGIN)).status).toBe(401);
+    expect((await edge("GET", "/api/health/x")).status).toBe(401);
+  });
+
   it("logs in with the right password and throttles repeated failures", async () => {
     const wrong = await login.POST(jsonRequest("POST", "/api/auth/login", { password: "wrong password!!" }));
     expect(wrong.status).toBe(401);

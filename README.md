@@ -26,6 +26,33 @@ Default models are `openai/gpt-4o-mini` for all three tasks. Any OpenRouter mode
 
 Every request carries OpenRouter app attribution: `X-OpenRouter-Title` (editable as **App name** in Settings) plus `HTTP-Referer`, which defaults to `http://localhost:3000` and can be overridden with `OPENROUTER_APP_URL`. A localhost referer is only tracked when a title is sent, so both are always present.
 
+## Docker
+
+A multi-arch image (`linux/amd64`, `linux/arm64`) is published to `ghcr.io/sp1thas/pennyloom` for every release tag, and `docker-compose.yml` runs it hardened:
+
+```bash
+docker compose pull && docker compose up -d     # the published image
+docker compose up -d --build                    # or build from this checkout
+```
+
+Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSWORD` (and optionally `OPENROUTER_API_KEY`) in a `.env` file next to the compose file before the first start.
+
+- **Data** lives on the named volume `pennyloom-data`, mounted at `/data` (`TXN_HOME`). It survives `docker compose down`, upgrades and rebuilds; `docker compose down -v` deletes it.
+- **Loopback only.** The port is published on `127.0.0.1:3000`. Inside the container the server listens on all interfaces, which is only reachable through that mapping. To use it from other devices, put an HTTPS reverse proxy in front (see [Network exposure](#network-exposure)) rather than publishing `0.0.0.0`.
+- **Hardened.** Runs as the unprivileged `node` user (uid 1000) on a read-only root filesystem; only `/data` and two tmpfs mounts (`/tmp`, `/app/.next/cache`) are writable. All capabilities are dropped and `no-new-privileges` is set.
+- **Health.** The image has a `HEALTHCHECK` on `GET /api/health`, which needs no sign-in and answers only `{"ok":true}` (503 `{"ok":false}` when the database cannot be opened). `docker compose ps` shows the state.
+- **Backups.** Scheduled snapshots run inside the container as usual and land in `/data/backups`; take one on demand from Settings → Backups. The `npm run backup`/`restore` scripts are not in the image. To restore a snapshot, stop the app and swap the files on the volume, keeping the old ones:
+
+  ```bash
+  docker compose stop pennyloom
+  docker compose run --rm --no-deps --entrypoint sh pennyloom -c \
+    'cd /data && for f in db.sqlite db.sqlite-wal db.sqlite-shm; do [ -e "$f" ] && mv "$f" "$f.before-restore"; done; cp backups/<snapshot>.sqlite db.sqlite'
+  docker compose start pennyloom
+  ```
+
+- **Upgrading.** `docker compose pull && docker compose up -d`. Migrations run on start, after a pre-migration snapshot.
+- Run the same checks CI runs against any image with `scripts/docker-smoke.sh <image>` (read-only start, non-root, health, setup, persistence across a container replacement).
+
 ## Where data lives
 
 `$TXN_HOME` (default `~/finance-data`) holds `db.sqlite`. The normalised CSV of every statement is stored there too, so an import can always be reproduced; spreadsheets are flattened to CSV on upload. Keep this directory out of the repo and out of any file-sync folder — SQLite and Syncthing do not mix. Override with `TXN_HOME`; the Settings screen shows the resolved paths.
@@ -164,7 +191,7 @@ The first time you open the app it asks you to choose a password (at least 12 ch
 
 ## Network exposure
 
-`npm run dev` and `npm start` bind to `127.0.0.1`, so the app is reachable only from the machine it runs on. If you deliberately need other devices to reach it (for example a home server), run `npx next start -H 0.0.0.0` behind a reverse proxy that terminates HTTPS; the password and your ledger would otherwise cross the network in clear text. When a request arrives through a non-loopback host the UI shows a warning banner. The banner is a safeguard, not access control, and a proxy that rewrites the `Host` header can hide it.
+`npm run dev` and `npm start` bind to `127.0.0.1`, so the app is reachable only from the machine it runs on; the Docker setup publishes on `127.0.0.1` for the same reason. If you deliberately need other devices to reach it (for example a home server), run `npx next start -H 0.0.0.0` behind a reverse proxy that terminates HTTPS; the password and your ledger would otherwise cross the network in clear text. When a request arrives through a non-loopback host the UI shows a warning banner. The banner is a safeguard, not access control, and a proxy that rewrites the `Host` header can hide it.
 
 ## Licence
 
