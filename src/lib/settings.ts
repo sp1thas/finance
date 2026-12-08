@@ -3,6 +3,7 @@ import { getDb } from "@/db";
 import { settings } from "@/db/schema";
 import { OPENROUTER_BASE_URL, isOpenRouter, safeBaseUrl } from "./ai/endpoint";
 import { DEFAULT_MODELS, DEFAULT_SETTINGS, type ModelTask, type Settings } from "./config";
+import { isLocale, isTheme } from "./i18n/config";
 
 function readAll(): Record<string, unknown> {
   const db = getDb();
@@ -43,6 +44,8 @@ export function getSettings(): Settings {
         ? values.monthlySpendCapUsd
         : DEFAULT_SETTINGS.monthlySpendCapUsd,
     redactBeforeSending: Boolean(values.redactBeforeSending ?? DEFAULT_SETTINGS.redactBeforeSending),
+    locale: isLocale(values.locale) ? values.locale : DEFAULT_SETTINGS.locale,
+    theme: isTheme(values.theme) ? values.theme : DEFAULT_SETTINGS.theme,
   };
 }
 

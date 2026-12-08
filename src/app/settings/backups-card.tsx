@@ -5,12 +5,30 @@ import { useRouter } from "next/navigation";
 import { Download, HardDriveDownload, Loader2, Upload } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader } from "@/components/ui/primitives";
 import { ApiError, postJson } from "@/lib/client";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
+
+const RESTORE_COMMAND = "npm run restore -- <snapshot.sqlite>";
 
 type SnapshotRow = { name: string; reason: string; bytes: number; createdAt: string };
 type Counts = Record<string, { added: number; skipped: number }>;
 
-const size = (bytes: number) =>
-  bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`;
+const REASONS: Record<string, MessageKey<"settings">> = {
+  manual: "reason.manual",
+  scheduled: "reason.scheduled",
+  "pre-migration": "reason.pre-migration",
+  "pre-restore": "reason.pre-restore",
+};
+
+const RESTORED: Record<string, MessageKey<"settings">> = {
+  accounts: "restored.accounts",
+  categories: "restored.categories",
+  parsers: "restored.parsers",
+  rules: "restored.rules",
+  person_context: "restored.person_context",
+  household_context: "restored.household_context",
+  budgets: "restored.budgets",
+};
 
 export function BackupsCard({
   snapshots,
@@ -22,6 +40,10 @@ export function BackupsCard({
   keep: number;
 }) {
   const router = useRouter();
+  const t = useT("settings");
+  const fmt = useFormat();
+  const size = (bytes: number) =>
+    bytes >= 1_000_000 ? `${fmt.number(bytes / 1_000_000, 1)} MB` : `${fmt.number(Math.max(1, Math.round(bytes / 1000)))} kB`;
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,10 +55,10 @@ export function BackupsCard({
     setNotice(null);
     try {
       const { snapshot } = await postJson<{ snapshot: SnapshotRow }>("/api/backup", {});
-      setNotice(`Snapshot written: ${snapshot.name}`);
+      setNotice(t("snapshotWritten", { name: snapshot.name }));
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not write the snapshot");
+      setError(caught instanceof ApiError ? caught.message : t("snapshotFailed"));
     } finally {
       setBusy(null);
     }
@@ -54,14 +76,14 @@ export function BackupsCard({
         body: await picked.text(),
       });
       const payload = (await response.json().catch(() => null)) as { restored?: Counts; error?: string } | null;
-      if (!response.ok || !payload?.restored) throw new ApiError(payload?.error ?? `Request failed (${response.status})`);
+      if (!response.ok || !payload?.restored) throw new ApiError(payload?.error ?? t("requestFailed", { status: response.status }));
       const added = Object.entries(payload.restored)
         .filter(([, c]) => c.added > 0)
-        .map(([table, c]) => `${c.added} ${table.replace("_", " ")}`);
-      setNotice(added.length ? `Added ${added.join(", ")}. Existing rows were left as they were.` : "Nothing new to add.");
+        .map(([table, c]) => (RESTORED[table] ? t(RESTORED[table], { count: c.added }) : `${c.added} ${table}`));
+      setNotice(added.length ? t("restoreAdded", { items: added.join(", ") }) : t("restoreNothing"));
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not restore the config");
+      setError(caught instanceof ApiError ? caught.message : t("restoreFailed"));
     } finally {
       setBusy(null);
       if (file.current) file.current.value = "";
@@ -71,10 +93,10 @@ export function BackupsCard({
   return (
     <Card>
       <CardHeader
-        title="Backups"
-        description="Snapshots are consistent copies of the whole database, safe to take while the app runs. They are written to the backups folder in the data directory."
+        title={t("backupsTitle")}
+        description={t("backupsDescription")}
         actions={
-          <Badge>{intervalHours > 0 ? `every ${intervalHours} h, keep ${keep}` : "schedule off"}</Badge>
+          <Badge>{intervalHours > 0 ? t("schedule", { hours: intervalHours, keep }) : t("scheduleOff")}</Badge>
         }
       />
       <CardBody className="space-y-4">
@@ -84,18 +106,18 @@ export function BackupsCard({
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onClick={backupNow} disabled={busy !== null}>
             {busy === "backup" ? <Loader2 className="h-4 w-4 animate-spin" /> : <HardDriveDownload className="h-4 w-4" />}
-            Back up now
+            {t("backUpNow")}
           </Button>
           <a
             href="/api/backup/config"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-panel2 px-4 text-sm font-medium text-ink hover:border-line-strong"
           >
             <Download className="h-4 w-4" />
-            Download config (JSON)
+            {t("downloadConfig")}
           </a>
           <Button variant="secondary" onClick={() => file.current?.click()} disabled={busy !== null}>
             {busy === "restore" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            Restore config
+            {t("restoreConfig")}
           </Button>
           <input
             ref={file}
@@ -108,13 +130,14 @@ export function BackupsCard({
 
         <div className="divide-y divide-line rounded-lg border border-line">
           {snapshots.length === 0 ? (
-            <p className="px-3 py-2 text-[12px] text-faint">No snapshots yet.</p>
+            <p className="px-3 py-2 text-[12px] text-faint">{t("noSnapshots")}</p>
           ) : (
             snapshots.slice(0, 10).map((row) => (
               <div key={row.name} className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
                 <code className="truncate text-muted">{row.name}</code>
                 <span className="shrink-0 text-faint">
-                  <Badge>{row.reason}</Badge> {size(row.bytes)} · {new Date(row.createdAt).toLocaleString()}
+                  <Badge>{REASONS[row.reason] ? t(REASONS[row.reason]) : row.reason}</Badge> {size(row.bytes)} ·{" "}
+                  {fmt.dateTime(row.createdAt)}
                 </span>
               </div>
             ))
@@ -122,9 +145,7 @@ export function BackupsCard({
         </div>
 
         <p className="text-[11px] leading-relaxed text-faint">
-          The config file holds accounts, parsers, rules, your own categories and context; restoring it only adds what is
-          missing. To restore a full snapshot, stop the app and run{" "}
-          <code className="text-muted">npm run restore -- &lt;snapshot.sqlite&gt;</code>. See docs/backup.md.
+          {t.rich("backupsNote", { command: <code className="text-muted">{RESTORE_COMMAND}</code> })}
         </p>
       </CardBody>
     </Card>

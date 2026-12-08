@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardBody, CardHeader, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { ApiError, patchJson } from "@/lib/client";
+import { useFormat, useT } from "@/lib/i18n/client";
 
 export type HouseholdView = {
   name: string | null;
@@ -28,10 +29,7 @@ export type HouseholdView = {
 
 type Goal = { label: string; target: string; dueDate: string };
 
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 const centsToMajor = (cents: number | null) => (cents == null ? "" : (cents / 100).toFixed(2));
 const toCents = (value: string) => {
@@ -67,6 +65,8 @@ function parseGoals(raw: string | null): Goal[] {
 
 export function HouseholdForm({ household }: { household: HouseholdView }) {
   const router = useRouter();
+  const t = useT("context");
+  const fmt = useFormat();
   const [form, setForm] = useState({
     name: household.name ?? "",
     country: household.country ?? "",
@@ -130,7 +130,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
       window.setTimeout(() => setSaved(false), 2000);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save the household");
+      setError(caught instanceof ApiError ? caught.message : t("couldNotSaveHousehold"));
     } finally {
       setBusy(false);
     }
@@ -139,30 +139,30 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
   return (
     <Card className="mb-6">
       <CardHeader
-        title="Household"
-        description="The frame the advice is measured in: where you live, how you live, and what you are aiming for."
+        title={t("householdTitle")}
+        description={t("householdDescription")}
         actions={
           <Button variant="primary" size="sm" onClick={save} disabled={busy}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            Save
+            {t("save")}
           </Button>
         }
       />
       <CardBody className="space-y-4">
         {error ? <p className="text-[12px] text-danger">{error}</p> : null}
-        {saved ? <p className="text-[12px] text-accent">Saved</p> : null}
+        {saved ? <p className="text-[12px] text-accent">{t("saved")}</p> : null}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Household name">
-            <Input value={form.name} onChange={(event) => set("name", event.target.value)} placeholder="Papadopoulos" />
+          <Field label={t("householdName")}>
+            <Input value={form.name} onChange={(event) => set("name", event.target.value)} placeholder={t("householdNamePlaceholder")} />
           </Field>
-          <Field label="Country">
-            <Input value={form.country} onChange={(event) => set("country", event.target.value)} placeholder="Greece" />
+          <Field label={t("country")}>
+            <Input value={form.country} onChange={(event) => set("country", event.target.value)} placeholder={t("countryPlaceholder")} />
           </Field>
-          <Field label="City">
-            <Input value={form.city} onChange={(event) => set("city", event.target.value)} placeholder="Athens" />
+          <Field label={t("city")}>
+            <Input value={form.city} onChange={(event) => set("city", event.target.value)} placeholder={t("cityPlaceholder")} />
           </Field>
-          <Field label="Base currency">
+          <Field label={t("baseCurrency")}>
             <Input
               value={form.baseCurrency}
               onChange={(event) => set("baseCurrency", event.target.value.toUpperCase())}
@@ -170,17 +170,17 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
               placeholder="EUR"
             />
           </Field>
-          <Field label="Tax year starts" hint="April for the UK, January for Greece.">
+          <Field label={t("taxYearStarts")} hint={t("taxYearStartsHint")}>
             <Select value={form.taxYearStartMonth} onChange={(event) => set("taxYearStartMonth", event.target.value)}>
-              {MONTHS.map((month, index) => (
-                <option key={month} value={index + 1}>
-                  {month}
+              {MONTHS.map((month) => (
+                <option key={month} value={month}>
+                  {fmt.monthName(month)}
                 </option>
               ))}
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Household size">
+            <Field label={t("householdSize")}>
               <Input
                 type="number"
                 min={0}
@@ -188,7 +188,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
                 onChange={(event) => set("householdSize", event.target.value)}
               />
             </Field>
-            <Field label="Dependants">
+            <Field label={t("dependants")}>
               <Input
                 type="number"
                 min={0}
@@ -198,16 +198,16 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
             </Field>
           </div>
 
-          <Field label="Housing">
+          <Field label={t("housing")}>
             <Select value={form.housingTenure} onChange={(event) => set("housingTenure", event.target.value)}>
-              <option value="">Not set</option>
-              <option value="own">Own</option>
-              <option value="rent">Rent</option>
-              <option value="family">With family</option>
-              <option value="other">Other</option>
+              <option value="">{t("notSet")}</option>
+              <option value="own">{t("housing.own")}</option>
+              <option value="rent">{t("housing.rent")}</option>
+              <option value="family">{t("housing.family")}</option>
+              <option value="other">{t("other")}</option>
             </Select>
           </Field>
-          <Field label="Monthly housing cost" hint="Rent or mortgage payment, in the base currency.">
+          <Field label={t("monthlyHousingCost")} hint={t("monthlyHousingCostHint")}>
             <Input
               type="number"
               min={0}
@@ -217,7 +217,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
               placeholder="800.00"
             />
           </Field>
-          <Field label="Mortgage rate %">
+          <Field label={t("mortgageRate")}>
             <Input
               type="number"
               min={0}
@@ -227,14 +227,14 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
               placeholder="3.40"
             />
           </Field>
-          <Field label="Mortgage ends">
+          <Field label={t("mortgageEnds")}>
             <Input
               type="date"
               value={form.mortgageEndDate}
               onChange={(event) => set("mortgageEndDate", event.target.value)}
             />
           </Field>
-          <Field label="Emergency fund target" hint="Months of expenses.">
+          <Field label={t("emergencyFundTarget")} hint={t("emergencyFundTargetHint")}>
             <Input
               type="number"
               min={0}
@@ -243,7 +243,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
               placeholder="6"
             />
           </Field>
-          <Field label="Savings rate target %">
+          <Field label={t("savingsRateTarget")}>
             <Input
               type="number"
               min={0}
@@ -253,15 +253,15 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
               placeholder="20"
             />
           </Field>
-          <Field label="Risk tolerance">
+          <Field label={t("riskTolerance")}>
             <Select value={form.riskTolerance} onChange={(event) => set("riskTolerance", event.target.value)}>
-              <option value="">Not set</option>
-              <option value="conservative">Conservative</option>
-              <option value="balanced">Balanced</option>
-              <option value="aggressive">Aggressive</option>
+              <option value="">{t("notSet")}</option>
+              <option value="conservative">{t("risk.conservative")}</option>
+              <option value="balanced">{t("risk.balanced")}</option>
+              <option value="aggressive">{t("risk.aggressive")}</option>
             </Select>
           </Field>
-          <Field label="Vehicles">
+          <Field label={t("vehicles")}>
             <Input
               type="number"
               min={0}
@@ -273,18 +273,18 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[12px] font-medium uppercase tracking-wider text-faint">Goals</span>
+            <span className="text-[12px] font-medium uppercase tracking-wider text-faint">{t("goals")}</span>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => setGoals((current) => [...current, { label: "", target: "", dueDate: "" }])}
             >
               <Plus className="h-3.5 w-3.5" />
-              Add goal
+              {t("addGoal")}
             </Button>
           </div>
           {goals.length === 0 ? (
-            <p className="text-[12px] text-faint">No goals yet. An advisor can only prioritise against something.</p>
+            <p className="text-[12px] text-faint">{t("noGoals")}</p>
           ) : (
             <ul className="space-y-2">
               {goals.map((goal, index) => (
@@ -292,7 +292,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
                   <div className="min-w-[160px] flex-1">
                     <Input
                       value={goal.label}
-                      placeholder="Emergency fund of €6,000"
+                      placeholder={t("goalPlaceholder")}
                       onChange={(event) =>
                         setGoals((current) =>
                           current.map((entry, position) =>
@@ -307,7 +307,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
                     min={0}
                     step="0.01"
                     value={goal.target}
-                    placeholder="Target"
+                    placeholder={t("goalTarget")}
                     className="w-[130px]"
                     onChange={(event) =>
                       setGoals((current) =>
@@ -333,6 +333,7 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
                     size="sm"
                     variant="ghost"
                     onClick={() => setGoals((current) => current.filter((_, position) => position !== index))}
+                    title={t("removeGoal")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -342,12 +343,12 @@ export function HouseholdForm({ household }: { household: HouseholdView }) {
           )}
         </div>
 
-        <Field label="Notes" hint="Anything the numbers do not say.">
+        <Field label={t("notes")} hint={t("householdNotesHint")}>
           <Textarea
             value={form.notes}
             onChange={(event) => set("notes", event.target.value)}
             className="min-h-20"
-            placeholder="School fees due in September. Expects a bonus in December."
+            placeholder={t("householdNotesPlaceholder")}
           />
         </Field>
       </CardBody>

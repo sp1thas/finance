@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { money, percent } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
 
 export type CategoryChartRow = {
   key: string;
@@ -25,6 +25,8 @@ function CategoryTooltip({
   payload?: TooltipPayload[];
   currency: string;
 }) {
+  const t = useT("analytics");
+  const fmt = useFormat();
   if (!active || !payload || payload.length === 0) return null;
   const row = payload[0].payload;
   if (!row) return null;
@@ -32,13 +34,11 @@ function CategoryTooltip({
     <div className="rounded-lg border border-line bg-panel/95 px-3 py-2 shadow-2xl shadow-black/60 backdrop-blur">
       <div className="text-[12px] font-medium text-ink">{row.label}</div>
       <div className="mt-1 flex items-center gap-3 text-[11px]">
-        <span className="text-ink tnum">{money(row.amountCents, currency)}</span>
-        <span className="text-muted tnum">{percent(row.share)}</span>
-        <span className="text-faint">
-          {row.count} {row.count === 1 ? "row" : "rows"}
-        </span>
+        <span className="text-ink tnum">{fmt.money(row.amountCents, currency)}</span>
+        <span className="text-muted tnum">{fmt.percent(row.share)}</span>
+        <span className="text-faint">{t("rows", { count: row.count })}</span>
       </div>
-      <div className="mt-1 text-[10px] text-faint">Click to open in transactions</div>
+      <div className="mt-1 text-[10px] text-faint">{t("clickToOpen")}</div>
     </div>
   );
 }
@@ -57,12 +57,12 @@ export function CategoryChart({ rows, currency }: { rows: CategoryChartRow[]; cu
             type="category"
             dataKey="label"
             width={148}
-            tick={{ fill: "#8b8d96", fontSize: 11 }}
+            tick={{ fill: "var(--color-muted)", fontSize: 11 }}
             tickLine={false}
             axisLine={false}
           />
           <Tooltip
-            cursor={{ fill: "#ffffff08" }}
+            cursor={{ fill: "color-mix(in srgb, var(--color-ink) 4%, transparent)" }}
             content={(props) => (
               <CategoryTooltip
                 active={props.active}

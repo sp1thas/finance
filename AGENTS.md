@@ -30,6 +30,7 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 | `src/lib/rules/` | matcher schema, evaluation, ordering, history tests, local proposals |
 | `src/lib/transfers/` | cross-account pair matching (amount-exact, date window, scored) |
 | `src/lib/context/` | budget windows and progress maths |
+| `src/lib/i18n/` | locale and theme config, translator and formatter, server (`getT`, `getFormat`) and client (`useT`, `useFormat`) helpers; dictionaries in `messages/en` and `messages/el` |
 | `src/lib/mcp/` | MCP server, tools, resources, prompts (read-only) |
 | `src/app/context/` | household, people and budget-cap screen |
 | `src/lib/ai/` | OpenRouter client plus the three tasks: parser author, categoriser, rule compiler |
@@ -39,13 +40,26 @@ Local-first Next.js app: bank statement CSV/XLSX in, one categorised CSV out, LL
 
 ## Conventions
 
-- Money is integer cents in the database and in code; format with `src/lib/format.ts`.
+- Money is integer cents in the database and in code; format with `src/lib/format.ts`, in the UI through the locale-bound `fmt` from `getFormat()` / `useFormat()`.
 - Matched internal transfers are one movement, not spend plus income. Their legs carry `transfer_id`, live under `Equity:Internal-transfer`, and must be excluded from every total, rule application and analytics figure.
 - Analytics is derived, never stored. `src/lib/analytics/aggregate.ts` must stay pure and covered by tests; new chart behaviour belongs in `src/components/charts/` (client) with plain serialisable props.
 - All model output is zod-validated, retried once with the validation error appended, and constrained to existing category paths (`src/lib/ai/tasks.ts`).
 - API routes answer `{ error }` with a non-2xx status. Client helpers in `src/lib/client.ts` throw `ApiError`.
-- UI uses the primitives in `src/components/ui/primitives.tsx` and the theme tokens in `src/app/globals.css`. Dark only, no new design system.
+- UI uses the primitives in `src/components/ui/primitives.tsx` and the theme tokens in `src/app/globals.css`, which have a dark and a light set (no new design system). Use token utilities (`bg-panel`, `text-on-accent`, `hover:bg-accent-hover`, `var(--color-line)` in charts), never hex colours in components. A new token needs a value in both themes; `src/lib/__tests__/theme-contrast.test.ts` checks the light blocks match and that body text reaches 4.5:1.
+- No hardcoded user-facing strings in `src/app` or `src/components`; see "Adding UI strings" below.
 - Any change to the export column list is a breaking change for downstream spreadsheets: append, never rename.
+
+## Adding UI strings
+
+English is the default locale and the source of truth; Greek falls back to English for a missing key.
+
+1. Pick the screen's namespace in `src/lib/i18n/messages/en/` (one flat file per screen, e.g. `rules.ts`; shared words in `common.ts`). A new namespace needs a file in both `en/` and `el/` and an entry in both `index.ts` files.
+2. Add the English under a camelCase key (dotted groups are fine: `"status.approved"`). Placeholders are `{name}`. Plurals are `key_one` / `key_other`, used as `t("key", { count })`.
+3. Add the Greek to the same key in `messages/el/`: natural Greek, polite plural (εσείς), the same placeholders. Tax terms follow official ΑΑΔΕ wording.
+4. Render it: in a server component `const t = await getT("rules")` (`@/lib/i18n/server`); in a client component `const t = useT("rules")` (`@/lib/i18n/client`). Sentences with links or `<code>` use `t.rich("key", { link: <Link …>…</Link> })`. Dynamic keys go through a typed map (`Record<Status, MessageKey<"rules">>`).
+5. Dates, numbers and money: `fmt.date`, `fmt.month`, `fmt.money`, `fmt.percent`, `fmt.number` from `getFormat()` / `useFormat()`.
+
+`src/lib/__tests__/i18n.test.ts` fails when a Greek key is missing or its placeholders differ, and `i18n-guard.test.ts` fails on JSX text, rendered string literals, user-facing props (`title`, `placeholder`, `aria-label`, `label`, `description`, …) or state-setter messages that are not dictionary lookups. Language-neutral text (product names, symbols) goes in its `ALLOWED_TEXT`. Category paths, bank text, export columns, API error messages and model prompts stay English.
 
 ## Roadmap and project management
 

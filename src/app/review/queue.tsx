@@ -31,7 +31,15 @@ import {
 import { ApiError, patchJson, postJson } from "@/lib/client";
 import { useAiPreflight } from "@/components/ai-preflight";
 import { cn } from "@/lib/cn";
-import { displayDate, money, percent, plural } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
+
+const STATUS_KEYS: Record<string, MessageKey<"review">> = {
+  suggested: "status.suggested",
+  uncategorized: "status.uncategorized",
+  approved: "status.approved",
+  excluded: "status.excluded",
+};
 
 export type QueueItem = {
   id: string;
@@ -86,6 +94,8 @@ export function ReviewQueue({
   hasKey: boolean;
 }) {
   const router = useRouter();
+  const t = useT("review");
+  const fmt = useFormat();
   const [queue, setQueue] = useState<QueueItem[]>(items);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(items[0]?.categoryPath ?? null);
@@ -173,12 +183,12 @@ export function ReviewQueue({
           void loadTest(response.proposal.matcher, categoryPath);
         }
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not categorise");
+        setError(caught instanceof ApiError ? caught.message : t("errorCategorise"));
       } finally {
         setBusy(null);
       }
     },
-    [remove, router, loadTest, proposal, proposalFor],
+    [remove, router, loadTest, proposal, proposalFor, t],
   );
 
   const approveSuggestion = useCallback(
@@ -206,12 +216,12 @@ export function ReviewQueue({
           void loadTest(response.proposal.matcher, target);
         }
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Could not approve");
+        setError(caught instanceof ApiError ? caught.message : t("errorApprove"));
       } finally {
         setBusy(null);
       }
     },
-    [categorize, picked, remove, router, loadTest, proposal, proposalFor],
+    [categorize, picked, remove, router, loadTest, proposal, proposalFor, t],
   );
 
   const suggestBatch = useCallback(async () => {
@@ -257,17 +267,17 @@ export function ReviewQueue({
       if (response.failures.length > 0) setError(response.failures[0]);
       const bits: string[] = [];
       if (response.ruleMatched > 0) {
-        bits.push(`${response.ruleMatched} settled by ${response.ruleMatched === 1 ? "a rule" : "rules"}`);
+        bits.push(t("settledByRules", { count: response.ruleMatched }));
       }
-      if (response.applied > 0) bits.push(`${response.applied} suggested by ${response.model}`);
-      showToast(bits.length > 0 ? bits.join(" · ") : "Your rules covered everything in this batch");
+      if (response.applied > 0) bits.push(t("suggestedByModel", { count: response.applied, model: response.model }));
+      showToast(bits.length > 0 ? bits.join(" · ") : t("rulesCoveredBatch"));
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Suggestion run failed");
+      setError(caught instanceof ApiError ? caught.message : t("errorSuggest"));
     } finally {
       setBusy(null);
     }
-  }, [queue, router]);
+  }, [queue, router, t]);
 
   const sharpen = useCallback(async () => {
     if (!proposal || !proposalFor) return;
@@ -282,11 +292,11 @@ export function ReviewQueue({
       setProposalTest(response.test);
       if (response.warning) setError(response.warning);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not sharpen the rule");
+      setError(caught instanceof ApiError ? caught.message : t("errorSharpen"));
     } finally {
       setBusy(null);
     }
-  }, [proposal, proposalFor]);
+  }, [proposal, proposalFor, t]);
 
   const saveProposal = useCallback(async () => {
     if (!proposal) return;
@@ -300,17 +310,17 @@ export function ReviewQueue({
         provenance: proposal.source === "ai" ? "ai" : "from-transaction",
         applyToExisting,
       });
-      showToast(`Rule saved${response.applied ? `, applied to ${plural(response.applied, "transaction")}` : ""}`);
+      showToast(response.applied ? t("ruleSavedApplied", { count: response.applied }) : t("ruleSaved"));
       setProposal(null);
       setProposalFor(null);
       setProposalTest(null);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save the rule");
+      setError(caught instanceof ApiError ? caught.message : t("errorSaveRule"));
     } finally {
       setBusy(null);
     }
-  }, [applyToExisting, promptDraft, proposal, router]);
+  }, [applyToExisting, promptDraft, proposal, router, t]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -333,7 +343,7 @@ export function ReviewQueue({
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-faint">Account</span>
+          <span className="text-[10px] uppercase tracking-wider text-faint">{t("account")}</span>
           <AccountFilter
             accounts={accounts}
             accountId={accountId}
@@ -342,35 +352,31 @@ export function ReviewQueue({
         </div>
         <EmptyState
           title={
-            nextHref
-              ? "Nothing left on this page"
-              : scoped
-                ? "Nothing waiting in this account"
-                : "Nothing waiting"
+            nextHref ? t("emptyPageTitle") : scoped ? t("emptyAccountTitle") : t("emptyTitle")
           }
           description={
             nextHref
-              ? "You have worked through this page. The next one is waiting."
+              ? t("emptyPageDescription")
               : scoped
-                ? "Every transaction in this account has a decision. Switch accounts, or widen the rules so the next import arrives nearly finished."
-                : "Every transaction has a decision. Import another statement, or widen the rules so the next import arrives nearly finished."
+                ? t("emptyAccountDescription")
+                : t("emptyDescription")
           }
           action={
             <div className="flex flex-wrap gap-2">
               {nextHref ? (
                 <Link
                   href={nextHref}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-medium text-[#04150c]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent"
                 >
-                  Next page
+                  {t("nextPage")}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               ) : (
                 <a
                   href="/import"
-                  className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-[#04150c]"
+                  className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-sm font-medium text-on-accent"
                 >
-                  Import a statement
+                  {t("importStatement")}
                 </a>
               )}
               {previousHref ? (
@@ -379,7 +385,7 @@ export function ReviewQueue({
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel2 px-4 text-sm font-medium text-ink"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  Previous page
+                  {t("previousPage")}
                 </Link>
               ) : null}
               {!nextHref ? (
@@ -387,7 +393,7 @@ export function ReviewQueue({
                   href="/rules"
                   className="inline-flex h-9 items-center rounded-lg border border-line bg-panel2 px-4 text-sm font-medium text-ink"
                 >
-                  Open rules
+                  {t("openRules")}
                 </a>
               ) : null}
             </div>
@@ -410,7 +416,7 @@ export function ReviewQueue({
       {error ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-dim/50 px-4 py-2.5 text-[13px] text-danger">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)}>
+          <button type="button" onClick={() => setError(null)} aria-label={t("dismissError")}>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -419,7 +425,7 @@ export function ReviewQueue({
       {clusters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel px-4 py-3">
           <Layers className="h-4 w-4 text-faint" />
-          <span className="text-[12px] text-muted">{plural(awaiting, "transaction")} across merchants:</span>
+          <span className="text-[12px] text-muted">{t("acrossMerchants", { count: awaiting })}</span>
           {clusters.slice(0, 6).map((cluster) => (
             <span
               key={cluster.vendor}
@@ -435,8 +441,8 @@ export function ReviewQueue({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <Card className="overflow-hidden">
           <CardHeader
-            title={`Queue · ${queue.length}`}
-            description="j / k to move, Enter to approve. Suggest runs your approved rules first, then the model."
+            title={t("queueTitle", { count: queue.length })}
+            description={t("queueDescription")}
             actions={
               <Button
                 size="sm"
@@ -444,7 +450,7 @@ export function ReviewQueue({
                   void preflight.ask({
                     url: "/api/suggest",
                     body: { ids: queue.slice(0, 25).map((item) => item.id) },
-                    label: "Suggest categories",
+                    label: t("suggestCategories"),
                     onRun: () => void suggestBatch(),
                     onError: setError,
                   })
@@ -452,7 +458,7 @@ export function ReviewQueue({
                 disabled={busy !== null || !hasKey || preflight.checking || queue.length === 0}
               >
                 {busy === "suggest" || preflight.checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                Suggest 25
+                {t("suggest25")}
               </Button>
             }
           />
@@ -465,15 +471,15 @@ export function ReviewQueue({
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Filter this queue"
+              placeholder={t("filterQueue")}
               className="h-8 flex-1 text-[12px]"
             />
           </div>
           {previousHref || nextHref ? (
             <div className="flex items-center justify-between border-b border-line px-3 py-2 text-[11px] text-faint">
-              <PagerLink href={previousHref} direction="previous" />
-              <span className="tnum">This page</span>
-              <PagerLink href={nextHref} direction="next" />
+              <PagerLink href={previousHref} direction="previous" label={t("previous")} />
+              <span className="tnum">{t("thisPage")}</span>
+              <PagerLink href={nextHref} direction="next" label={t("next")} />
             </div>
           ) : null}
           <ul className="max-h-[560px] divide-y divide-line overflow-y-auto">
@@ -491,14 +497,14 @@ export function ReviewQueue({
                     )}
                   >
                     <span className="mt-0.5 w-16 shrink-0 text-[11px] text-faint tnum">
-                      {displayDate(item.postedAt)}
+                      {fmt.date(item.postedAt)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12.5px] text-ink">{item.description}</span>
                       <span className="mt-0.5 block truncate text-[11px] text-faint">
                         {item.categoryPath
-                          ? `${item.categoryPath.split(":").slice(1).join(" › ")}${item.confidence ? ` · ${percent(item.confidence)}` : ""}`
-                          : "uncategorised"}
+                          ? `${item.categoryPath.split(":").slice(1).join(" › ")}${item.confidence ? ` · ${fmt.percent(item.confidence)}` : ""}`
+                          : t("uncategorisedLower")}
                       </span>
                     </span>
                     <span
@@ -507,7 +513,7 @@ export function ReviewQueue({
                         item.amountCents < 0 ? "text-ink" : "text-accent",
                       )}
                     >
-                      {money(item.amountCents, item.currency)}
+                      {fmt.money(item.amountCents, item.currency)}
                     </span>
                     {item.status === "suggested" ? <span className="mt-1 h-1.5 w-1.5 rounded-full bg-warn" /> : null}
                   </button>
@@ -521,22 +527,24 @@ export function ReviewQueue({
           {focus ? (
             <Card>
               <CardHeader
-                title="Decide"
+                title={t("decide")}
                 description={focus.accountLabel}
-                actions={<Badge tone={focus.status === "suggested" ? "warn" : "neutral"}>{focus.status}</Badge>}
+                actions={<Badge tone={focus.status === "suggested" ? "warn" : "neutral"}>
+                    {STATUS_KEYS[focus.status] ? t(STATUS_KEYS[focus.status]) : focus.status}
+                  </Badge>}
               />
               <CardBody className="space-y-4">
                 <div>
                   <p className="text-[15px] leading-snug text-ink">{focus.description}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-faint">
-                    <span className="tnum">{displayDate(focus.postedAt)}</span>
+                    <span className="tnum">{fmt.date(focus.postedAt)}</span>
                     <span
                       className={cn(
                         "text-[15px] font-medium tnum",
                         focus.amountCents < 0 ? "text-ink" : "text-accent",
                       )}
                     >
-                      {money(focus.amountCents, focus.currency)}
+                      {fmt.money(focus.amountCents, focus.currency)}
                     </span>
                     {focus.vendor ? <Badge>{focus.vendor}</Badge> : null}
                     {focus.source ? <Badge tone="info">{focus.source}</Badge> : null}
@@ -550,7 +558,7 @@ export function ReviewQueue({
                 ) : null}
 
                 <div className="space-y-2">
-                  <span className="block text-[11px] font-medium uppercase tracking-wider text-faint">Category</span>
+                  <span className="block text-[11px] font-medium uppercase tracking-wider text-faint">{t("category")}</span>
                   <CategoryPicker
                     categories={categories}
                     value={picked}
@@ -574,7 +582,7 @@ export function ReviewQueue({
                     ) : (
                       <Check className="h-4 w-4" />
                     )}
-                    {focus.status === "suggested" && focus.categoryPath === picked ? "Accept suggestion" : "Approve"}
+                    {focus.status === "suggested" && focus.categoryPath === picked ? t("acceptSuggestion") : t("approve")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -582,7 +590,7 @@ export function ReviewQueue({
                     disabled={busy !== null}
                   >
                     <SkipForward className="h-4 w-4" />
-                    Skip
+                    {t("skip")}
                   </Button>
                   <span className="ml-auto flex items-center gap-1.5 text-[11px] text-faint">
                     <Kbd>j</Kbd>
@@ -597,11 +605,11 @@ export function ReviewQueue({
           {proposal ? (
             <Card className="border-accent/25">
               <CardHeader
-                title="Widen this with a rule"
+                title={t("widenTitle")}
                 description={proposal.rationale}
                 actions={
                   <>
-                    <Badge tone="accent">proposal</Badge>
+                    <Badge tone="accent">{t("proposalBadge")}</Badge>
                     <button
                       type="button"
                       onClick={() => {
@@ -609,6 +617,7 @@ export function ReviewQueue({
                         setProposalFor(null);
                       }}
                       className="text-faint hover:text-ink"
+                      aria-label={t("closeProposal")}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -624,19 +633,18 @@ export function ReviewQueue({
                 <div className="rounded-lg border border-line bg-panel2/50 px-3 py-2 text-[11px] leading-relaxed text-muted">
                   {proposalTest ? (
                     <>
-                      Matches <span className="text-ink tnum">{proposalTest.matched}</span> of {proposalTest.total} past
-                      transactions
+                      {t.rich("matchesPast", {
+                        matched: <span className="text-ink tnum">{proposalTest.matched}</span>,
+                        total: proposalTest.total,
+                      })}
                       {proposalTest.conflicts > 0 ? (
-                        <span className="text-warn">
-                          {" "}
-                          · {proposalTest.conflicts} already belong to another category
-                        </span>
+                        <span className="text-warn">{t("conflictsOther", { count: proposalTest.conflicts })}</span>
                       ) : (
-                        <span className="text-accent"> · no conflicts</span>
+                        <span className="text-accent">{t("noConflicts")}</span>
                       )}
                     </>
                   ) : (
-                    "Testing against history…"
+                    t("testingHistory")
                   )}
                 </div>
 
@@ -645,7 +653,7 @@ export function ReviewQueue({
                     {proposalTest.samples.slice(0, 5).map((sample) => (
                       <li key={`${sample.description}-${sample.amountCents}`} className="flex justify-between gap-3">
                         <span className="truncate">{sample.description}</span>
-                        <span className="tnum">{money(sample.amountCents)}</span>
+                        <span className="tnum">{fmt.money(sample.amountCents)}</span>
                       </li>
                     ))}
                   </ul>
@@ -656,22 +664,22 @@ export function ReviewQueue({
                     type="checkbox"
                     checked={applyToExisting}
                     onChange={(event) => setApplyToExisting(event.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#6fe3a1]"
+                    className="h-3.5 w-3.5 accent-accent"
                   />
-                  Apply to matching transactions already in the ledger
+                  {t("applyExisting")}
                 </label>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" size="sm" onClick={saveProposal} disabled={busy !== null}>
                     {busy === "rule" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                    Save rule
+                    {t("saveRule")}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() =>
                       proposal && proposalFor
                         ? void preflight.ask({
                             url: "/api/rules/propose",
                             body: { transactionId: proposalFor, categoryPath: proposal.categoryPath, mode: "ai" },
-                            label: "Sharpen with AI",
+                            label: t("sharpenWithAi"),
                             onRun: () => void sharpen(),
                             onError: setError,
                           })
@@ -680,7 +688,7 @@ export function ReviewQueue({
                     disabled={busy !== null || !hasKey || preflight.checking}
                   >
                     {busy === "sharpen" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                    Sharpen with AI
+                    {t("sharpenWithAi")}
                   </Button>
                   <Button
                     variant="ghost"
@@ -690,7 +698,7 @@ export function ReviewQueue({
                       setProposalFor(null);
                     }}
                   >
-                    Not now
+                    {t("notNow")}
                   </Button>
                 </div>
               </CardBody>
@@ -700,10 +708,10 @@ export function ReviewQueue({
           <div className="flex items-center justify-between rounded-lg border border-line bg-panel/60 px-4 py-2.5 text-[12px] text-faint">
             <span className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" />
-              {hasKey ? "AI suggestions use your chosen categorizer model." : "Add an API key or a local model endpoint in Settings to get AI suggestions."}
+              {hasKey ? t("aiHintReady") : t("aiHintMissing")}
             </span>
             <a href="/transactions" className="inline-flex items-center gap-1 text-muted hover:text-ink">
-              All transactions <ArrowRight className="h-3 w-3" />
+              {t("allTransactions")} <ArrowRight className="h-3 w-3" />
             </a>
           </div>
         </div>
@@ -721,15 +729,16 @@ function AccountFilter({
   accountId: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT("review");
   return (
     <Select
       value={accountId}
       onChange={(event) => onChange(event.target.value)}
       wrapperClassName="w-[185px]"
       className="h-8 text-[12px]"
-      aria-label="Filter by account"
+      aria-label={t("filterByAccount")}
     >
-      <option value="">All accounts</option>
+      <option value="">{t("allAccounts")}</option>
       {accounts.map((account) => (
         <option key={account.id} value={account.id}>
           {account.label}
@@ -739,8 +748,15 @@ function AccountFilter({
   );
 }
 
-function PagerLink({ href, direction }: { href: string | null; direction: "previous" | "next" }) {
-  const label = direction === "previous" ? "Previous" : "Next";
+function PagerLink({
+  href,
+  direction,
+  label,
+}: {
+  href: string | null;
+  direction: "previous" | "next";
+  label: string;
+}) {
   const icon = direction === "previous" ? <ArrowLeft className="h-3 w-3" /> : <ArrowRight className="h-3 w-3" />;
   if (!href) {
     return (

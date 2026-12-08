@@ -3,7 +3,8 @@ import { getDb } from "@/db";
 import { accounts, statements } from "@/db/schema";
 import { aiReady } from "@/lib/settings";
 
-export type OnboardingStep = { id: "account" | "ai" | "import"; label: string; done: boolean; href: string; hint: string };
+/** Labels and hints live in the "overview" dictionary under `onboarding.<id>` and `onboarding.<id>Hint`. */
+export type OnboardingStep = { id: "account" | "ai" | "import"; done: boolean; href: string };
 
 export type OnboardingStatus = {
   steps: OnboardingStep[];
@@ -33,27 +34,9 @@ export function onboardingStatus(): OnboardingStatus {
   );
 
   const steps: OnboardingStep[] = [
-    {
-      id: "account",
-      label: "Create an account",
-      done: ownAccounts > 0,
-      href: "/import",
-      hint: "Organisation, person and account type for your first statement.",
-    },
-    {
-      id: "ai",
-      label: "Set an API key or a local endpoint",
-      done: aiReady(),
-      href: "/settings",
-      hint: "Optional: parsing, rules and manual categorisation work without a model; AI drafts and suggestions need an OpenRouter key or an OpenAI-compatible endpoint (Ollama, LM Studio).",
-    },
-    {
-      id: "import",
-      label: "Import your first statement",
-      done: ownImports > 0,
-      href: "/import",
-      hint: "Approve the parser on the preview and the rows land in the ledger.",
-    },
+    { id: "account", done: ownAccounts > 0, href: "/import" },
+    { id: "ai", done: aiReady(), href: "/settings" },
+    { id: "import", done: ownImports > 0, href: "/import" },
   ];
 
   return { steps, complete: steps.every((step) => step.done), demoLoaded: demoAccounts > 0 };

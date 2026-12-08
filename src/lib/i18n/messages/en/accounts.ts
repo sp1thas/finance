@@ -1,0 +1,55 @@
+/** Accounts screen, statement deletion and the statement balances editor. */
+export const accounts = {
+  eyebrow: "Accounts",
+  title: "Where the statements come from",
+  description:
+    "One account per organisation, person and account type. Each statement you upload is kept with the account it belongs to; deleting one undoes its import.",
+  importStatement: "Import a statement",
+  emptyTitle: "No accounts yet",
+  emptyDescription:
+    "An account is created with your first import: organisation, person and account type. Or load the demo data to try the whole flow on synthetic statements, without a bank file or an API key.",
+  demo: "Demo",
+  accountSummary: "{currency} · {transactions} · {statements}",
+  statementCount_one: "{count} statement",
+  statementCount_other: "{count} statements",
+  noStatements: "No statements uploaded to this account yet.",
+  "statementStatus.imported": "Imported",
+  "statementStatus.uploaded": "Uploaded",
+  inLedger: "{transactions} in the ledger",
+  fromRows: " from {rows}",
+  balanceOn: "Balance {amount}",
+  onDate: " on {date}",
+  balanceProblem_one: "{count} balance problem",
+  balanceProblem_other: "{count} balance problems",
+  balancesMatch: "Balances match",
+  reconcileOk: "Transactions match the balance change",
+  reconcileMismatch:
+    "Transactions add up to {movement}, but the balance changed by {expected} (off by {difference})",
+  reconcileGap: "Opening balance differs from the previous closing balance by {gap}",
+  reconcileOverlap: "Dates overlap the previous statement, so the two are not compared",
+  runningBalance: "Running balance {amount}",
+  // Deleting a statement
+  rowsRestored_one: "{count} row restored from overlapping statements",
+  rowsRestored_other: "{count} rows restored from overlapping statements",
+  legsReleased_one: "{count} transfer leg released",
+  legsReleased_other: "{count} transfer legs released",
+  deleteFailed: "Could not delete the statement",
+  deleteAria: "Delete {filename}",
+  deleteConfirm_one:
+    "Delete {filename} and its {count} transaction? Categories, approvals and transfer pairs on those rows go too.",
+  deleteConfirm_other:
+    "Delete {filename} and its {count} transactions? Categories, approvals and transfer pairs on those rows go too.",
+  yesDelete: "Yes, delete",
+  // Statement balances
+  amountFormatError: "Use an amount like 1234.56 or -12,50",
+  saveBalancesFailed: "Could not save the balances",
+  openingClosing: "Opening {opening} · Closing {closing}",
+  fromFile: " (from the file)",
+  noBalances: "No statement balances",
+  editBalancesAria: "Edit statement balances",
+  editBalances: "Edit balances",
+  addBalances: "Add balances",
+  openingBalance: "Opening balance",
+  closingBalance: "Closing balance",
+  amountPlaceholder: "0.00",
+} satisfies Record<string, string>;

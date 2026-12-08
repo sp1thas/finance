@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Search } from "lucide-react";
 import { Input } from "@/components/ui/primitives";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n/client";
 
 export type CategoryOption = { id: string; path: string; label: string };
 
@@ -17,7 +18,7 @@ export function CategoryPicker({
   categories,
   value,
   onChange,
-  placeholder = "Search a category…",
+  placeholder,
   className,
 }: {
   categories: CategoryOption[];
@@ -26,6 +27,7 @@ export function CategoryPicker({
   placeholder?: string;
   className?: string;
 }) {
+  const t = useT("review");
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<Rect | null>(null);
   const [query, setQuery] = useState("");
@@ -112,7 +114,7 @@ export function CategoryPicker({
         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" />
         <Input
           value={open ? query : selected?.label ?? ""}
-          placeholder={selected ? selected.label : placeholder}
+          placeholder={selected ? selected.label : (placeholder ?? t("pickerPlaceholder"))}
           title={selected?.path ?? undefined}
           onFocus={() => {
             setQuery("");
@@ -158,7 +160,7 @@ export function CategoryPicker({
               className="z-[70] overflow-y-auto rounded-lg border border-line bg-panel shadow-2xl shadow-black/60"
             >
               {filtered.length === 0 ? (
-                <p className="px-3 py-4 text-[12px] text-faint">No category matches “{query}”.</p>
+                <p className="px-3 py-4 text-[12px] text-faint">{t("pickerNoMatch", { query })}</p>
               ) : (
                 <ul className="py-1">
                   {filtered.map((category, index) => (

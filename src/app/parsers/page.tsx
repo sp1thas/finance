@@ -5,10 +5,12 @@ import { ImportParserCard } from "./import-card";
 import { ParsersManager } from "./manager";
 import { PageHeader } from "@/components/ui/primitives";
 import { accountLabel } from "@/lib/server/categories";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export default function ParsersPage() {
+export default async function ParsersPage() {
+  const t = await getT("parsers");
   const db = getDb();
 
   const rows = db
@@ -61,9 +63,9 @@ export default function ParsersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Parsers"
-        title="No bank code, only prompts"
-        description="Each account has a versioned parser: a prose prompt you can edit and a spec that runs deterministically. Nothing here is a Python class per bank."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
       />
       <div className="space-y-4">
         <ParsersManager parsers={parserRows} />

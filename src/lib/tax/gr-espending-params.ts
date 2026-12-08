@@ -21,7 +21,8 @@
  * Money is integer cents; rates are basis points (3000 = 30%).
  */
 
-export type Source = { label: string; url: string };
+/** A legal source. `label` is the citation as published; `note` says what it settles, translated in the UI. */
+export type Source = { label: string; url: string; note?: "healthDouble" | "doublingTo2026" | "doublingTo2027" };
 
 export type GreekESpendingParams = {
   taxYear: number;
@@ -50,11 +51,16 @@ const SOURCES: Source[] = [
     url: "https://www.e-nomothesia.gr/kat-oikonomia/forologia/upourgike-apophase-a-1163-2020-phek-3119b-28-7-2020.html",
   },
   {
-    label: "ΥΑ 35565 ΕΞ 2022 (health services counted double)",
+    label: "ΥΑ 35565 ΕΞ 2022",
+    note: "healthDouble",
     url: "https://www.taxheaven.gr/circulars/39127/35565-ex-16-03-2022",
   },
-  { label: "ν. 5246/2025 άρθρο 4 (doubling to 2026)", url: "https://www.taxheaven.gr/law/5246/2025/arthro/4" },
-  { label: "ΑΑΔΕ Ο.3055/2026, ν. 5355/2026 (doubling to 2027)", url: "https://www.taxheaven.gr/circulars/55964/o-3055-2026" },
+  { label: "ν. 5246/2025 άρθρο 4", note: "doublingTo2026", url: "https://www.taxheaven.gr/law/5246/2025/arthro/4" },
+  {
+    label: "ΑΑΔΕ Ο.3055/2026, ν. 5355/2026",
+    note: "doublingTo2027",
+    url: "https://www.taxheaven.gr/circulars/55964/o-3055-2026",
+  },
 ];
 
 const BASE = {

@@ -46,7 +46,3 @@ export function describeSpec(spec: ParserSpec): string {
 
   return parts.join(" ");
 }
-
-export function delimiterLabel(delimiter: string): string {
-  return DELIMITERS[delimiter] ?? delimiter;
-}

@@ -10,11 +10,11 @@ const buttonBase =
   "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-40 whitespace-nowrap";
 
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-[#04150c] hover:bg-[#8bedb6]",
-  secondary: "border border-line bg-panel2 text-ink hover:border-line-strong hover:bg-[#1a1c21]",
+  primary: "bg-accent text-on-accent hover:bg-accent-hover",
+  secondary: "border border-line bg-panel2 text-ink hover:border-line-strong hover:bg-panel2-hover",
   ghost: "text-muted hover:bg-panel2 hover:text-ink",
-  danger: "border border-danger/30 bg-danger-dim text-danger hover:bg-[#4a2427]",
-  subtle: "bg-accent-dim text-accent hover:bg-[#234a36]",
+  danger: "border border-danger/30 bg-danger-dim text-danger hover:bg-danger-hover",
+  subtle: "bg-accent-dim text-accent hover:bg-accent-dim-hover",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {

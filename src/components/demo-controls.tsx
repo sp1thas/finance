@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Loader2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 import { ApiError, deleteJson, postJson } from "@/lib/client";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * "Load demo data" when there is none, "Remove demo data" (with a confirm
@@ -21,6 +22,8 @@ export function DemoControls({
   afterLoad?: string;
 }) {
   const router = useRouter();
+  const t = useT("overview");
+  const tc = useT("common");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export function DemoControls({
       if (next) router.push(next);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Something went wrong");
+      setError(caught instanceof ApiError ? caught.message : tc("somethingWentWrong"));
     } finally {
       setBusy(false);
     }
@@ -45,23 +48,23 @@ export function DemoControls({
       {!loaded ? (
         <Button size={size} variant="subtle" disabled={busy} onClick={() => run(() => postJson("/api/demo", {}), afterLoad)}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          Load demo data
+          {t("loadDemo")}
         </Button>
       ) : confirming ? (
         <>
-          <span className="text-[12px] text-muted">Delete every demo account, statement and transaction?</span>
+          <span className="text-[12px] text-muted">{t("confirmRemoveDemo")}</span>
           <Button size={size} variant="danger" disabled={busy} onClick={() => run(() => deleteJson("/api/demo"))}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-            Yes, remove
+            {t("yesRemove")}
           </Button>
           <Button size={size} variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
-            Cancel
+            {tc("cancel")}
           </Button>
         </>
       ) : (
         <Button size={size} variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
           <Trash2 className="h-3.5 w-3.5" />
-          Remove demo data
+          {t("removeDemo")}
         </Button>
       )}
       {error ? <span className="text-[12px] text-danger">{error}</span> : null}

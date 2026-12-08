@@ -3,10 +3,13 @@ import Link from "next/link";
 import { Printer } from "lucide-react";
 import { ButtonLink, Input, PageHeader } from "@/components/ui/primitives";
 import { loadReport, parsePeriod } from "@/lib/server/reports";
-import { REPORT_COPY, ReportView } from "./report-view";
+import { getFormat, getT } from "@/lib/i18n/server";
+import { ReportView, periodTitle } from "./report-view";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Reports · Pennyloom" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT("reports"))("metaTitle") };
+}
 
 function shiftMonth(month: string, delta: number): string {
   const [year, index] = month.split("-").map(Number);
@@ -20,6 +23,8 @@ export default async function ReportsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const t = await getT("reports");
+  const fmt = await getFormat();
   const today = new Date().toISOString().slice(0, 10);
   const period = parsePeriod(params, today);
   const report = loadReport(period, today);
@@ -31,27 +36,27 @@ export default async function ReportsPage({
   return (
     <>
       <PageHeader
-        eyebrow={REPORT_COPY.eyebrow}
-        title={`${REPORT_COPY.title} · ${report.range.label}`}
-        description={REPORT_COPY.description}
+        eyebrow={t("eyebrow")}
+        title={`${t("title")} · ${periodTitle(period, fmt)}`}
+        description={t("description")}
         actions={
           <ButtonLink href={`/reports/print?${query}`} target="_blank" variant="secondary" size="sm" className="print:hidden">
-            <Printer className="h-4 w-4" /> {REPORT_COPY.print}
+            <Printer className="h-4 w-4" /> {t("print")}
           </ButtonLink>
         }
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-4 print:hidden">
         <Link className={link} href={`/reports?${previous}`}>
-          ← Previous
+          {t("previous")}
         </Link>
         <Link className={link} href={`/reports?${next}`}>
-          Next →
+          {t("next")}
         </Link>
         <form className="flex items-center gap-2" action="/reports">
           <Input type="month" name="month" defaultValue={period.kind === "month" ? period.month : ""} className="w-40" />
           <button className={link} type="submit">
-            Monthly
+            {t("monthly")}
           </button>
         </form>
         <form className="flex items-center gap-2" action="/reports">
@@ -64,7 +69,7 @@ export default async function ReportsPage({
             className="w-24"
           />
           <button className={link} type="submit">
-            Annual
+            {t("annual")}
           </button>
         </form>
       </div>

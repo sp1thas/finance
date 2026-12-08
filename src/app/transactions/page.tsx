@@ -4,9 +4,13 @@ import { PageHeader, ButtonLink } from "@/components/ui/primitives";
 import { accountLabel, loadAccounts, loadCategories, terminalCategories } from "@/lib/server/categories";
 import { findDuplicateGroups, searchTransactions } from "@/lib/server/transactions";
 import { DuplicatesPanel } from "./duplicates";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Transactions · Pennyloom" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("transactions");
+  return { title: t("metaTitle") };
+}
 
 const PAGE_SIZE = 50;
 
@@ -16,6 +20,7 @@ export default async function TransactionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const t = await getT("transactions");
   const value = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
 
   const filters: Filters = {
@@ -102,15 +107,15 @@ export default async function TransactionsPage({
   return (
     <>
       <PageHeader
-        eyebrow="Ledger"
-        title="Every transaction"
-        description="Stable ids, bank-printed text, one category per row. Click a category to change it; the widening prompt follows."
+        eyebrow={t("eyebrow")}
+        title={t("title")}
+        description={t("description")}
         actions={
           <>
             <ButtonLink href={showDuplicates ? hrefFor({}) : hrefFor({ dupes: "1" })}>
-              {showDuplicates ? "Hide duplicates" : "Find duplicates"}
+              {showDuplicates ? t("hideDuplicates") : t("findDuplicates")}
             </ButtonLink>
-            <ButtonLink href="/export">Export CSV</ButtonLink>
+            <ButtonLink href="/export">{t("exportCsv")}</ButtonLink>
           </>
         }
       />

@@ -6,6 +6,7 @@ import { ChevronRight, Loader2, Plus, X } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Input } from "@/components/ui/primitives";
 import { ApiError, postJson } from "@/lib/client";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n/client";
 
 type Node = {
   id: string;
@@ -26,6 +27,7 @@ export function CategoryManager({
   counts: Record<string, number>;
 }) {
   const router = useRouter();
+  const t = useT("categories");
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export function CategoryManager({
       setAddingTo(null);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not add the category");
+      setError(caught instanceof ApiError ? caught.message : t("addFailed"));
     } finally {
       setBusy(false);
     }
@@ -61,9 +63,9 @@ export function CategoryManager({
   return (
     <Card>
       <CardHeader
-        title="COICOP 2018"
-        description="Division, group and class are fixed. Additions are leaves you own, and the categoriser can only pick from what exists."
-        actions={<Badge tone="info">{Object.keys(counts).length} in use</Badge>}
+        title={t("treeTitle")}
+        description={t("treeDescription")}
+        actions={<Badge tone="info">{t("inUse", { count: Object.keys(counts).length })}</Badge>}
       />
       <CardBody className="space-y-3">
         {error ? (
@@ -88,8 +90,7 @@ export function CategoryManager({
         </ul>
 
         <p className="text-[11px] leading-relaxed text-faint">
-          The three levels under Expenses are COICOP and stay put. A leaf you add is available immediately to rules,
-          the categoriser, and the export.
+          {t("footer")}
         </p>
       </CardBody>
     </Card>
@@ -117,6 +118,7 @@ function TreeRow({
   busy: boolean;
   onAdd: (parentPath: string) => void;
 }) {
+  const t = useT("categories");
   const [open, setOpen] = useState(depth < 2);
   const hasChildren = node.children.length > 0;
   const canAdd = node.depth <= 3;
@@ -132,6 +134,7 @@ function TreeRow({
           type="button"
           onClick={() => setOpen((value) => !value)}
           className={cn("grid h-4 w-4 place-items-center text-faint", !hasChildren && "invisible")}
+          aria-label={open ? t("collapse") : t("expand")}
         >
           <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
         </button>
@@ -140,7 +143,7 @@ function TreeRow({
           {node.name}
         </span>
         {node.code ? <span className="font-mono text-[10px] text-faint">{node.code}</span> : null}
-        {!node.isSeed ? <Badge tone="accent">yours</Badge> : null}
+        {!node.isSeed ? <Badge tone="accent">{t("yours")}</Badge> : null}
         {total > 0 ? <span className="ml-auto text-[10px] text-faint tnum">{total}</span> : null}
 
         {canAdd ? (
@@ -148,7 +151,7 @@ function TreeRow({
             type="button"
             onClick={() => setAddingTo(addingTo === node.path ? null : node.path)}
             className="text-faint opacity-0 transition-opacity hover:text-accent group-hover:opacity-100"
-            title={`Add a leaf under ${node.name}`}
+            title={t("addLeafTitle", { name: node.name })}
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -165,14 +168,14 @@ function TreeRow({
               if (event.key === "Enter") onAdd(node.path);
               if (event.key === "Escape") setAddingTo(null);
             }}
-            placeholder={`New leaf under ${node.name}`}
+            placeholder={t("newLeafPlaceholder", { name: node.name })}
             className="h-7 max-w-[260px] text-[12px]"
           />
           <Button size="sm" variant="primary" onClick={() => onAdd(node.path)} disabled={busy || name.trim().length < 2}>
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-            Add
+            {t("add")}
           </Button>
-          <button type="button" onClick={() => setAddingTo(null)} className="text-faint hover:text-ink">
+          <button type="button" onClick={() => setAddingTo(null)} className="text-faint hover:text-ink" aria-label={t("cancel")}>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>

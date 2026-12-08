@@ -202,6 +202,12 @@ The figures come from the same rows and the same `aggregate` function as Analyti
 
 COICOP 2018 under `Expenses`: division, group, class, then an optional leaf. The first three levels are fixed. New categories can only be added as leaves, from the Categories screen, and are immediately available to rules, the categoriser and the export. Division **00 (Non-Consumption)** holds interest credited, direct taxes and transfers; `Expenses:Excluded` holds cash, loan principal and donations. Neither division counts as consumption.
 
+## Language and theme
+
+The UI is available in English (default) and Greek. Pick the language and a theme (system, light or dark) under **Settings → Language and appearance**; the login and setup screens also have a language switch. The choice is kept in a cookie, so the server renders the right language and theme on the first paint, and saved in the settings table, so another browser picks it up after signing in. Dates, numbers and money follow the language: `05 Mar 2026` and `€1,234.56` in English, `05 Μαρ 2026` and `1.234,56 €` in Greek. Category paths, bank text, the export, API errors and model prompts stay in English. The printable report (`/reports/print`) is always light.
+
+The strings live in `src/lib/i18n/messages/{en,el}/`, one file per screen; see "Adding UI strings" in [AGENTS.md](AGENTS.md).
+
 ## Export columns
 
 Text cells that start with `=`, `+`, `-` or `@` (or a tab or line break) are exported with a leading `'` so spreadsheets never evaluate bank text as a formula. Amounts are unchanged.

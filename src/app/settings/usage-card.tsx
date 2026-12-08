@@ -6,7 +6,9 @@ import { Check, Loader2 } from "lucide-react";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from "@/components/ui/primitives";
 import { ApiError, patchJson } from "@/lib/client";
 import { formatTokens, formatUsd } from "@/lib/ai/format";
-import { TASK_LABELS, type ModelTask } from "@/lib/config";
+import type { ModelTask } from "@/lib/config";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 type TaskUsage = {
   task: string;
@@ -18,10 +20,20 @@ type TaskUsage = {
   unknownCostCalls: number;
 };
 
-const label = (task: string) => TASK_LABELS[task as ModelTask]?.title ?? task;
+const TASK_TITLES: Record<ModelTask, MessageKey<"settings">> = {
+  parser: "task.parser",
+  categorize: "task.categorize",
+  rule: "task.rule",
+};
 
 function UsageTable({ rows }: { rows: TaskUsage[] }) {
-  if (rows.length === 0) return <p className="text-[12px] text-faint">No model calls yet.</p>;
+  const t = useT("settings");
+  const tc = useT("common");
+  const label = (task: string) => {
+    const key = TASK_TITLES[task as ModelTask];
+    return key ? t(key) : task;
+  };
+  if (rows.length === 0) return <p className="text-[12px] text-faint">{t("noCalls")}</p>;
   const total = rows.reduce(
     (sum, row) => ({
       calls: sum.calls + row.calls,
@@ -36,10 +48,10 @@ function UsageTable({ rows }: { rows: TaskUsage[] }) {
     <table className="w-full text-[12px]">
       <thead>
         <tr className="text-left text-[10px] uppercase tracking-wider text-faint">
-          <th className="py-1 font-normal">Task</th>
-          <th className="py-1 text-right font-normal">Calls</th>
-          <th className="py-1 text-right font-normal">Tokens in / out</th>
-          <th className="py-1 text-right font-normal">Known cost</th>
+          <th className="py-1 font-normal">{t("colTask")}</th>
+          <th className="py-1 text-right font-normal">{t("colCalls")}</th>
+          <th className="py-1 text-right font-normal">{t("colTokens")}</th>
+          <th className="py-1 text-right font-normal">{t("colCost")}</th>
         </tr>
       </thead>
       <tbody>
@@ -48,24 +60,24 @@ function UsageTable({ rows }: { rows: TaskUsage[] }) {
             <td className="py-1.5 text-ink">{label(row.task)}</td>
             <td className="py-1.5 text-right text-muted">
               {row.calls}
-              {row.failed ? <span className="text-faint"> ({row.failed} failed)</span> : null}
+              {row.failed ? <span className="text-faint"> {t("failed", { count: row.failed })}</span> : null}
             </td>
             <td className="py-1.5 text-right font-mono text-muted">
               {formatTokens(row.promptTokens)} / {formatTokens(row.completionTokens)}
             </td>
             <td className="py-1.5 text-right font-mono text-ink">
               {formatUsd(row.costUsd)}
-              {row.unknownCostCalls ? <span className="text-faint"> +{row.unknownCostCalls} unpriced</span> : null}
+              {row.unknownCostCalls ? <span className="text-faint"> {t("unpriced", { count: row.unknownCostCalls })}</span> : null}
             </td>
           </tr>
         ))}
         <tr className="border-t border-line font-medium">
-          <td className="py-1.5 text-ink">Total</td>
+          <td className="py-1.5 text-ink">{tc("total")}</td>
           <td className="py-1.5 text-right text-muted">{total.calls}</td>
           <td className="py-1.5 text-right font-mono text-muted">{formatTokens(total.tokens)}</td>
           <td className="py-1.5 text-right font-mono text-ink">
             {formatUsd(total.cost)}
-            {total.unknown ? <span className="text-faint"> +{total.unknown} unpriced</span> : null}
+            {total.unknown ? <span className="text-faint"> {t("unpriced", { count: total.unknown })}</span> : null}
           </td>
         </tr>
       </tbody>
@@ -85,6 +97,7 @@ export function UsageCard({
   capUsd: number | null;
 }) {
   const router = useRouter();
+  const t = useT("settings");
   const [draft, setDraft] = useState(capUsd === null ? "" : String(capUsd));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +107,7 @@ export function UsageCard({
     const trimmed = value.trim();
     const cap = trimmed === "" ? null : Number(trimmed);
     if (cap !== null && (!Number.isFinite(cap) || cap < 0)) {
-      setError("The cap must be a positive number of dollars, or empty for no cap");
+      setError(t("capInvalid"));
       return;
     }
     setBusy(true);
@@ -105,7 +118,7 @@ export function UsageCard({
       window.setTimeout(() => setSaved(false), 2500);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not save the cap");
+      setError(caught instanceof ApiError ? caught.message : t("capSaveFailed"));
     } finally {
       setBusy(false);
     }
@@ -116,14 +129,14 @@ export function UsageCard({
   return (
     <Card>
       <CardHeader
-        title="Model usage and spend cap"
-        description="Totals come straight from the log of every model call. The month is the calendar month in UTC."
+        title={t("usageTitle")}
+        description={t("usageDescription")}
         actions={
           capUsd === null ? (
-            <Badge>no cap</Badge>
+            <Badge>{t("noCap")}</Badge>
           ) : (
             <Badge tone={reached ? "warn" : "accent"}>
-              {formatUsd(monthToDateUsd)} of {formatUsd(capUsd)} this month
+              {t("capProgress", { spent: formatUsd(monthToDateUsd), cap: formatUsd(capUsd) })}
             </Badge>
           )
         }
@@ -131,8 +144,8 @@ export function UsageCard({
       <CardBody className="space-y-5">
         {error ? <div className="text-[12px] text-danger">{error}</div> : null}
         <Field
-          label="Monthly spend cap (USD)"
-          hint="When this month's known spend reaches the cap, or a call's estimated cost would pass it, the call is refused with a message and nothing is sent. Calls with unknown pricing (a local endpoint) are not counted and not blocked. Empty means no cap."
+          label={t("capLabel")}
+          hint={t("capHint")}
         >
           <div className="flex gap-2">
             <Input
@@ -141,12 +154,12 @@ export function UsageCard({
               step="0.01"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="No cap"
+              placeholder={t("capPlaceholder")}
               className="max-w-40 font-mono"
             />
             <Button variant="primary" onClick={() => void saveCap(draft)} disabled={busy}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? <Check className="h-4 w-4" /> : null}
-              Save cap
+              {t("saveCap")}
             </Button>
             {capUsd !== null ? (
               <Button
@@ -157,17 +170,17 @@ export function UsageCard({
                 }}
                 disabled={busy}
               >
-                Remove cap
+                {t("removeCap")}
               </Button>
             ) : null}
           </div>
         </Field>
         <div>
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-faint">This month</div>
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-faint">{t("thisMonth")}</div>
           <UsageTable rows={thisMonth} />
         </div>
         <div>
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-faint">All time</div>
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-faint">{t("allTime")}</div>
           <UsageTable rows={allTime} />
         </div>
       </CardBody>

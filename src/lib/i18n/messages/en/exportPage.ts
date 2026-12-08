@@ -1,0 +1,23 @@
+export const exportPage = {
+  metaTitle: "Export · Pennyloom",
+  eyebrow: "Export",
+  title: "One CSV, stable ids",
+  description:
+    "Re-exporting is idempotent: every row carries its ULID and fingerprint, so two exports merge as a union and overlapping statements never duplicate.",
+  downloadCsv: "Download CSV",
+  statRows: "Rows in this export",
+  statRowsHint: "Filters below apply",
+  statColumns: "Columns",
+  statColumnsHint: "Including COICOP levels",
+  statFormat: "Format",
+  statFormatHint: "UTF-8 with BOM for Excel",
+  filtersTitle: "Filters",
+  filtersDescription: "The same filters drive the download and the preview.",
+  searchPlaceholder: "Description, vendor, category",
+  allAccounts: "All accounts",
+  previewTitle: "Preview",
+  previewDescription: "First {count} rows of exactly what will be written. Amounts are signed decimal strings.",
+  noMatches: "Nothing matches these filters.",
+  columnsTitle: "Column contract",
+  columnsDescription: "Kept stable across versions so downstream sheets keep working.",
+} satisfies Record<string, string>;

@@ -6,7 +6,8 @@ import { ArrowLeftRight, Check, Loader2, Sparkles, Unlink, X } from "lucide-reac
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState } from "@/components/ui/primitives";
 import { ApiError, deleteJson, postJson } from "@/lib/client";
 import { cn } from "@/lib/cn";
-import { displayDate, money, plural } from "@/lib/format";
+import { useFormat, useT } from "@/lib/i18n/client";
+import type { Translator } from "@/lib/i18n/translate";
 
 export type Leg = {
   id: string;
@@ -43,6 +44,9 @@ export function TransfersList({
   confirmed: Confirmed[];
 }) {
   const router = useRouter();
+  const t = useT("transfers");
+  const tc = useT("common");
+  const fmt = useFormat();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -55,7 +59,7 @@ export function TransfersList({
       setToast(message);
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Something went wrong");
+      setError(caught instanceof ApiError ? caught.message : tc("somethingWentWrong"));
     } finally {
       setBusy(null);
     }
@@ -71,7 +75,7 @@ export function TransfersList({
           score: suggestion.score,
           method: "suggested",
         }),
-      `Matched ${money(Math.abs(suggestion.debit.amountCents), suggestion.debit.currency)} between accounts`,
+      t("matchedToast", { amount: fmt.money(Math.abs(suggestion.debit.amountCents), suggestion.debit.currency) }),
     );
 
   const dismiss = (suggestion: Suggestion) =>
@@ -82,18 +86,18 @@ export function TransfersList({
           debitId: suggestion.debit.id,
           creditId: suggestion.credit.id,
         }),
-      "Not a transfer; it will stop being suggested",
+      t("dismissedToast"),
     );
 
   const confirmAll = () =>
     run(
       "auto",
       () => postJson<{ confirmed: number }>("/api/transfers/auto", {}),
-      "Confirmed the high-confidence pairs",
+      t("confirmedAllToast"),
     );
 
   const unlink = (transfer: Confirmed) =>
-    run(`unlink-${transfer.id}`, () => deleteJson(`/api/transfers/${transfer.id}`), "Transfer unlinked");
+    run(`unlink-${transfer.id}`, () => deleteJson(`/api/transfers/${transfer.id}`), t("unlinkedToast"));
 
   const highConfidence = suggestions.filter((suggestion) => suggestion.score >= 80).length;
 
@@ -102,7 +106,7 @@ export function TransfersList({
       {error ? (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-dim/50 px-4 py-2 text-[12px] text-danger">
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)}>
+          <button type="button" onClick={() => setError(null)} aria-label={tc("close")}>
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -115,13 +119,13 @@ export function TransfersList({
 
       <Card>
         <CardHeader
-          title={`Possible transfers · ${suggestions.length}`}
-          description="Two legs, two accounts, opposite signs, same amount within three days. Confirming parks both under Equity › Internal-transfer, so they stop counting as spend and income."
+          title={t("possibleTitle", { count: suggestions.length })}
+          description={t("possibleDescription")}
           actions={
             highConfidence > 0 ? (
               <Button size="sm" variant="primary" onClick={confirmAll} disabled={busy !== null}>
                 {busy === "auto" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                Confirm {highConfidence} high confidence
+                {t("confirmHighConfidence", { count: highConfidence })}
               </Button>
             ) : null
           }
@@ -129,8 +133,8 @@ export function TransfersList({
         {suggestions.length === 0 ? (
           <CardBody>
             <EmptyState
-              title="No unmatched pairs"
-              description="Import an overlapping statement or move money between two accounts and the pair will show up here. Pairs you dismiss are remembered."
+              title={t("emptyTitle")}
+              description={t("emptyDescription")}
             />
           </CardBody>
         ) : (
@@ -143,10 +147,10 @@ export function TransfersList({
                     <div className="flex items-center gap-2">
                       <Badge tone={suggestion.score >= 80 ? "accent" : "warn"}>{suggestion.score}%</Badge>
                       <span className="text-[13px] text-ink tnum">
-                        {money(Math.abs(suggestion.debit.amountCents), suggestion.debit.currency)}
+                        {fmt.money(Math.abs(suggestion.debit.amountCents), suggestion.debit.currency)}
                       </span>
                       <span className="text-[11px] text-faint">
-                        {displayDate(suggestion.debit.postedAt)} → {displayDate(suggestion.credit.postedAt)}
+                        {fmt.date(suggestion.debit.postedAt)} → {fmt.date(suggestion.credit.postedAt)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -157,7 +161,7 @@ export function TransfersList({
                         disabled={busy !== null}
                       >
                         {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                        Confirm
+                        {tc("confirm")}
                       </Button>
                       <Button
                         size="sm"
@@ -165,14 +169,14 @@ export function TransfersList({
                         onClick={() => void dismiss(suggestion)}
                         disabled={busy !== null}
                       >
-                        Not a transfer
+                        {t("notATransfer")}
                       </Button>
                     </div>
                   </div>
 
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <LegRow leg={suggestion.debit} direction="out" />
-                    <LegRow leg={suggestion.credit} direction="in" />
+                    <LegRow leg={suggestion.debit} direction="out" t={t} />
+                    <LegRow leg={suggestion.credit} direction="in" t={t} />
                   </div>
 
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -181,7 +185,7 @@ export function TransfersList({
                         key={reason}
                         className="rounded-full border border-line bg-panel2/60 px-2 py-0.5 text-[10px] text-faint"
                       >
-                        {reason}
+                        {reasonLabel(t, reason)}
                       </span>
                     ))}
                   </div>
@@ -194,14 +198,13 @@ export function TransfersList({
 
       <Card>
         <CardHeader
-          title={`Confirmed transfers · ${confirmed.length}`}
-          description="These legs are excluded from spend, income and coverage until you unlink them."
+          title={t("confirmedTitle", { count: confirmed.length })}
+          description={t("confirmedDescription")}
         />
         {confirmed.length === 0 ? (
           <CardBody>
             <p className="py-4 text-center text-[13px] text-muted">
-              Nothing confirmed yet. A confirmed pair is worth keeping: overlapping statements will re-suggest it
-              otherwise.
+              {t("confirmedEmpty")}
             </p>
           </CardBody>
         ) : (
@@ -209,11 +212,11 @@ export function TransfersList({
             <table className="w-full min-w-[700px] text-left text-[12px]">
               <thead className="border-b border-line bg-panel2/50 text-[10px] uppercase tracking-wider text-faint">
                 <tr>
-                  <th className="px-5 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Out of</th>
-                  <th className="px-3 py-2 font-medium">Into</th>
-                  <th className="px-3 py-2 text-right font-medium">Amount</th>
-                  <th className="px-3 py-2 font-medium">Matched by</th>
+                  <th className="px-5 py-2 font-medium">{tc("date")}</th>
+                  <th className="px-3 py-2 font-medium">{t("outOf")}</th>
+                  <th className="px-3 py-2 font-medium">{t("into")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{tc("amount")}</th>
+                  <th className="px-3 py-2 font-medium">{t("matchedBy")}</th>
                   <th className="px-5 py-2" />
                 </tr>
               </thead>
@@ -221,7 +224,7 @@ export function TransfersList({
                 {confirmed.map((transfer) => (
                   <tr key={transfer.id} className="group hover:bg-panel2/40">
                     <td className="whitespace-nowrap px-5 py-2 text-muted tnum">
-                      {displayDate(transfer.debit.postedAt)}
+                      {fmt.date(transfer.debit.postedAt)}
                     </td>
                     <td className="px-3 py-2">
                       <div className="truncate text-ink">{transfer.debit.accountLabel}</div>
@@ -232,12 +235,12 @@ export function TransfersList({
                       <div className="truncate text-[10px] text-faint">{transfer.credit.description}</div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right text-ink tnum">
-                      {money(Math.abs(transfer.debit.amountCents), transfer.debit.currency)}
+                      {fmt.money(Math.abs(transfer.debit.amountCents), transfer.debit.currency)}
                     </td>
                     <td className="px-3 py-2">
                       <span className="inline-flex items-center gap-1.5 text-[11px] text-faint">
                         {transfer.method === "suggested" ? <Sparkles className="h-3 w-3" /> : <ArrowLeftRight className="h-3 w-3" />}
-                        {transfer.method}
+                        {methodLabel(t, transfer.method)}
                       </span>
                     </td>
                     <td className="px-5 py-2 text-right">
@@ -246,7 +249,7 @@ export function TransfersList({
                         onClick={() => void unlink(transfer)}
                         disabled={busy !== null}
                         className="text-faint opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
-                        title="Unlink"
+                        title={t("unlink")}
                       >
                         {busy === `unlink-${transfer.id}` ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -264,29 +267,50 @@ export function TransfersList({
       </Card>
 
       <p className="px-1 text-[11px] leading-relaxed text-faint">
-        {plural(suggestions.length, "pair")} waiting. Matching is amount-exact and account-agnostic: a transfer between
-        any two of your accounts is internal, and the two legs no longer distort the analytics totals.
+        {t("footer", { count: suggestions.length })}
       </p>
     </div>
   );
 }
 
-function LegRow({ leg, direction }: { leg: Leg; direction: "out" | "in" }) {
+function LegRow({ leg, direction, t }: { leg: Leg; direction: "out" | "in"; t: Translator<"transfers"> }) {
+  const fmt = useFormat();
   return (
     <div className="rounded-lg border border-line bg-panel2/40 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-faint">{direction === "out" ? "Out of" : "Into"}</span>
+        <span className="text-[10px] uppercase tracking-wider text-faint">{direction === "out" ? t("outOf") : t("into")}</span>
         <span
           className={cn(
             "text-[12px] tnum",
             direction === "out" ? "text-ink" : "text-accent",
           )}
         >
-          {money(leg.amountCents, leg.currency)}
+          {fmt.money(leg.amountCents, leg.currency)}
         </span>
       </div>
       <div className="mt-1 truncate text-[12px] text-ink">{leg.accountLabel}</div>
       <div className="truncate text-[11px] text-faint">{leg.description}</div>
     </div>
   );
+}
+
+/** Match reasons come from src/lib/transfers/match.ts in English; shown translated, unknown ones verbatim. */
+function reasonLabel(t: Translator<"transfers">, reason: string): string {
+  const known: Record<string, string> = {
+    "same amount": t("reason.sameAmount"),
+    "same day": t("reason.sameDay"),
+    "one day apart": t("reason.oneDayApart"),
+    "outflow reads as a transfer": t("reason.outflowWording"),
+    "inflow reads as a transfer": t("reason.inflowWording"),
+    "no transfer wording, matched on amount and date": t("reason.noWording"),
+  };
+  if (known[reason]) return known[reason];
+  const days = /^(\d+) days apart$/.exec(reason);
+  return days ? t("reason.daysApart", { count: Number(days[1]) }) : reason;
+}
+
+function methodLabel(t: Translator<"transfers">, method: string): string {
+  if (method === "suggested") return t("method.suggested");
+  if (method === "manual") return t("method.manual");
+  return method;
 }

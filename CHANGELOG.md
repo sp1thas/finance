@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Greek and English UI, and a light theme.
+  - A small in-repo i18n layer (`src/lib/i18n/`): typed, flat dictionaries per screen in `messages/en` and `messages/el`, `{name}` placeholders, plurals via `Intl.PluralRules`, and English as the fallback for a missing Greek key. Server components use `getT`/`getFormat`, client components `useT`/`useFormat`. Only the locale code crosses to the client, so there is no new dependency.
+  - Every screen is converted: navigation, Overview, Analytics, Reports and the print view, Import, Accounts, Review, Transactions, Transfers, Rules, Parsers, Categories, Context, E-spending, Export, Settings, login and setup. The e-spending copy (`src/lib/tax/copy.ts`) moved into the dictionaries, with Greek tax terms in ΑΑΔΕ / ΚΦΕ wording. Category paths, bank text, export columns, API errors and model prompts stay English.
+  - Language and theme (system, light or dark) are chosen under Settings → Language and appearance (also a language switch on login and setup). Stored in cookies, so the server renders them with no flash, and in the settings table (`locale`, `theme`; no schema change).
+  - `src/lib/format.ts` is locale-aware: `€1,234.56` / `1.234,56 €`, `05 Mar 2026` / `05 Μαρ 2026`, Greek month names, plus `number`, `monthName` and `displayDateTime`. English output is unchanged; amounts stay integer cents.
+  - Light theme on the existing tokens, with new tokens for text on accent and hover states instead of hex colours in components; charts use the tokens too. The printable report stays light.
+  - Tests: a WCAG contrast check of the main text/background pairs in both themes (4.5:1 for body text), Greek completeness and placeholder parity, and a guard (`i18n-guard.test.ts`, using `@babel/parser`) that fails on new hardcoded user-facing strings in `src/app` and `src/components`.
 - Reports (`/reports`): a monthly or annual summary.
   - Contents: income, spend, net and consumption; a weekly or monthly breakdown; spend by category; top merchants.
   - Budget versus actual: it uses the existing monthly budget windows, with caps scaled by the number of months covered.
