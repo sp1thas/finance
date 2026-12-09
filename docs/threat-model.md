@@ -56,12 +56,12 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 | # | Threat | Mitigation | Issue |
 | --- | --- | --- | --- |
 | T1 | Another device on the network reaches the app | Binds to `127.0.0.1`; warning banner when reached through another host | sp1thas/pennyloom#7 |
-| T2 | Anyone who reaches the app reads or edits the ledger | App password (scrypt), session cookie, setup only from loopback, login throttle | sp1thas/pennyloom#8 |
-| T3 | A website drives the app from your browser (CSRF) | `SameSite=Strict` cookie plus Origin/Referer check on non-safe methods | sp1thas/pennyloom#8 |
-| T4 | MCP token leaked, shared too widely or never rotated | Hashed storage, shown once, several named tokens, revoke, last-used time, rate limit, audit log, read-only scope | sp1thas/pennyloom#9 |
+| T2 | Anyone who reaches the app reads or edits the ledger | App password (scrypt), session cookie, setup only with a loopback `Host` (spoofable, see residual risks), login throttle charged before the hash runs so parallel guesses count | sp1thas/pennyloom#8, #115 |
+| T3 | A website drives the app from your browser (CSRF, framing) | `SameSite=Strict` cookie plus Origin/Referer check on non-safe methods; `frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response; sign-in redirect limited to paths on this app | sp1thas/pennyloom#8, #39 |
+| T4 | MCP token leaked, shared too widely or never rotated | Hashed storage, shown once, several named tokens, revoke, last-used time, rate limit, audit log, read-only scope; calls without a valid token are limited together and logged apart, so they cannot push token entries out of the audit log | sp1thas/pennyloom#9, #39 |
 | T5 | A malicious bank description runs as a formula when you open the export | Text cells starting with `=` `+` `-` `@` tab CR LF get a leading quote | sp1thas/pennyloom#10 |
 | T6 | A pathological rule regex hangs the server (ReDoS) | Length cap, structural check for nested/quantified groups and backreferences, input cap | sp1thas/pennyloom#11 |
-| T7 | A huge upload or zip bomb exhausts memory; macro workbooks | Streaming size cap, bounded inflation, sheet/row/cell limits, `.xlsm` refused | sp1thas/pennyloom#12 |
+| T7 | A huge upload or zip bomb exhausts memory; macro workbooks | Streaming size cap, bounded inflation, sheet/row/cell limits (rows and cells counted from the raw sheet XML before the workbook is loaded), `.xlsm` refused, XML entities refused | sp1thas/pennyloom#12, #39 |
 | T8 | Error responses leak paths, SQL or stack traces | Generic 500 with an error id; details only in the server log | sp1thas/pennyloom#13 |
 | T9 | Instructions hidden in bank text steer the model | Text sent as data, output validated and constrained, results stay suggestions, settings and rules cannot be changed by output; corpus tested in CI | sp1thas/pennyloom#14 |
 | T10 | A vulnerable dependency in the upload path (zip slip in `unzipper`) | Override to a patched release; `npm audit` gates CI | sp1thas/pennyloom#71 |
@@ -89,11 +89,14 @@ Stated plainly, because they are real:
 - **A compromised machine or browser** defeats everything here.
 - **Auto-accept** (off by default): when enabled it only approves a merchant you have already approved under the same category (earlier AI auto-accepts do not count), so injected bank text cannot get a first-seen merchant approved unreviewed (sp1thas/pennyloom#77). A merchant you already trust can still be mis-filed within that category history, and a hostile description that looks like a trusted merchant's token shares its history; review the "AI" source filter occasionally.
 - **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, turn on redaction, use a local endpoint, or categorise by hand and rules only.
-- **No security headers yet** (CSP, frame options) beyond what Next.js sets by default.
+- **No script Content-Security-Policy yet.** Framing, MIME sniffing and referrers are restricted (`next.config.ts`); a nonce-based script and style policy is sp1thas/pennyloom#117.
+- **First-run setup trusts the `Host` header.** Any client that reaches the port can send `Host: localhost` and set the first password of an install that has none. Set `PENNYLOOM_PASSWORD` whenever the port is reachable from anything but this machine; a one-time setup code is sp1thas/pennyloom#115.
+- **Sessions cannot be revoked one by one.** Signing out drops the browser's cookie, but a copied token stays valid until it expires (7 days); only a password change ends every session (sp1thas/pennyloom#116).
+- **Restoring a backup from someone else** is not a sharing feature: a restored database or config JSON is trusted (config JSON may carry approved rules). Restore refuses triggers and views, which Pennyloom never creates.
 - **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
 - **Single process throttling and rate limits** reset when the app restarts.
 - **Backups are not encrypted.** Snapshots in `$TXN_HOME/backups/` hold the full ledger in plaintext, and the config JSON holds your context; protect them like the database (see [backup.md](backup.md)). A snapshot is a full copy of the database, so it also holds the OpenRouter key if it was entered in Settings, the sign-in password hash and the session secret; the config JSON holds none of those.
 
 ## Reviewing this document
 
-Update it when a feature adds a data flow, a route outside the password, or a new thing that is sent to a model. The tests in `src/lib/__tests__` named after the issues above (`prompt-injection`, `mcp-tokens`, `upload-limits`, `regex-guard`, `csv-safe`, `http`, `auth`) are the executable half of this page.
+Update it when a feature adds a data flow, a route outside the password, or a new thing that is sent to a model. The tests in `src/lib/__tests__` named after the issues above (`prompt-injection`, `mcp-tokens`, `upload-limits`, `regex-guard`, `csv-safe`, `http`, `auth`) and the security review probes (`security-review-*`, see [review/internal-pre-review.md](review/internal-pre-review.md)) are the executable half of this page.

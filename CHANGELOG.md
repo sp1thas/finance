@@ -15,6 +15,19 @@ All notable changes to this project are documented here. The format follows [Kee
   - Submission steps, paste-ready descriptions, a screenshot list and a placeholder icon (`deploy/assets/`) for the maintainer.
   - `src/lib/__tests__/distribution.test.ts` checks that the files parse and match the `Dockerfile` and `docker-compose.yml`: image and release, port, volume, hardening, and only environment variables the app reads. New dev dependencies for the test: `yaml`, `smol-toml` and `fast-xml-parser`.
 
+### Security
+- Preparation for the independent security review of the authentication and upload paths (#39): a reviewer brief with scope, claims to test, how to run a local instance with demo data, attack ideas, reporting and a findings template ([docs/review/brief.md](docs/review/brief.md)), and an internal pre-review with each probe, result and severity ([docs/review/internal-pre-review.md](docs/review/internal-pre-review.md)). The probes are tests: `src/lib/__tests__/security-review-{auth,mcp,upload}.test.ts`, all on synthetic data.
+- Fixed from the pre-review:
+  - The login throttle could be bypassed by sending guesses in parallel (each also ran a 32 MB scrypt hash). The attempt is now charged before the hash runs; at most 5 of a burst reach it.
+  - First-run setup accepted a request without a `Host` header.
+  - Oversized sheets were refused only after the whole workbook was loaded (about 0.9 GB for a 5 MB file). Rows and cells are now counted from the raw sheet XML before parsing; unreadable workbooks (for example XML entities) answer 422 instead of 500.
+  - Open redirect after sign-in through `?next=/\host`.
+  - `/api/mcp`: calls without a valid token are limited to 30 a minute in total and no longer able to push token entries out of the audit log; a chunked body is capped while it streams.
+  - Restore refuses a backup that contains triggers or views.
+  - Every response now refuses framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`) and sends `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
+  - A JSON body of `null` answered 500; it is now a 422.
+- Filed for later: a one-time setup code instead of trusting the `Host` header (#115), server-side session revocation (#116), and a nonce-based script Content-Security-Policy (#117). The threat model lists them as residual risks.
+
 ## [0.9.0-beta.1] - 2026-12-08
 
 First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened upload and rule parsing), installs with one command (`docker compose up -d`, a signed multi-arch image on GHCR), backs itself up and restores, and ships with demo data, a threat model, reports, balance reconciliation, a Greek 30% e-spending tracker and a Greek and English UI. Upgrading from v0.4.0: back up, update, start; migrations run automatically after a pre-migration snapshot ([docs/upgrading.md](docs/upgrading.md)).

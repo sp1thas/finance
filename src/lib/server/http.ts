@@ -35,9 +35,14 @@ export function fail(error: unknown) {
 }
 
 export async function readJson<T>(request: Request): Promise<T> {
+  let body: unknown;
   try {
-    return (await request.json()) as T;
+    body = await request.json();
   } catch {
+    body = undefined;
+  }
+  // `null` parses fine but crashes a handler that reads a field from it (a 500 instead of a 422).
+  if (body === undefined || body === null) {
     throw new ZodError([
       {
         code: "custom",
@@ -46,4 +51,5 @@ export async function readJson<T>(request: Request): Promise<T> {
       },
     ]);
   }
+  return body as T;
 }

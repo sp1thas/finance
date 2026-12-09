@@ -8,7 +8,9 @@ import { bad, fail, json, readJson } from "@/lib/server/http";
  * exposed fresh install cannot claim it; headless installs set PENNYLOOM_PASSWORD instead. */
 export async function POST(request: Request) {
   try {
-    if (!isLoopbackHost(request.headers.get("host"))) {
+    // A request without a Host header (HTTP/1.0) must not count as loopback here.
+    const host = request.headers.get("host");
+    if (!host || !isLoopbackHost(host)) {
       return bad(
         "First-run setup is only allowed from the machine running the server (http://localhost:3000/setup), or set PENNYLOOM_PASSWORD.",
         403,

@@ -75,6 +75,7 @@ export function inspectXlsxArchive(buffer: Buffer, limits: XlsxLimits = XLSX_LIM
   if (count > limits.maxEntries) return reject("That workbook has too many parts");
 
   let budget = limits.maxUncompressed;
+  let cells = 0;
   let pos = centralOffset;
   for (let n = 0; n < count; n += 1) {
     if (pos + 46 > buffer.length || buffer.readUInt32LE(pos) !== CEN_SIG) return reject("That file is not a valid .xlsx workbook");
@@ -95,20 +96,46 @@ export function inspectXlsxArchive(buffer: Buffer, limits: XlsxLimits = XLSX_LIM
     }
     const dataStart = localOffset + 30 + buffer.readUInt16LE(localOffset + 26) + buffer.readUInt16LE(localOffset + 28);
     const data = buffer.subarray(dataStart, dataStart + compressed);
-    let actual: number;
+    let inflated: Buffer;
     if (method === 0) {
-      actual = data.length;
+      inflated = data;
     } else if (method === 8) {
       try {
         // maxOutputLength makes zlib throw instead of allocating past the budget.
-        actual = inflateRawSync(data, { maxOutputLength: budget }).length;
+        inflated = inflateRawSync(data, { maxOutputLength: budget });
       } catch {
         return reject("That workbook expands to more than the allowed size, or is corrupt");
       }
     } else {
       return reject("That workbook uses an unsupported compression method");
     }
-    budget -= actual;
+    budget -= inflated.length;
     if (budget < 0) return reject("That workbook expands to more than the allowed size");
+
+    // The row and cell limits are checked here too, on the raw sheet XML, because the spreadsheet
+    // library loads every sheet whole before its own counts are known: an oversized sheet that is
+    // only refused afterwards has already cost several times its size in memory.
+    if (WORKSHEET_PART.test(name)) {
+      const xml = inflated.toString("latin1");
+      const rows = countMatches(xml, ROW_TAG);
+      cells += countMatches(xml, CELL_TAG);
+      if (rows > limits.maxRows || cells > limits.maxCells) {
+        return reject(
+          `That workbook is too large to import (limits: ${limits.maxRows.toLocaleString("en")} rows per sheet and ${limits.maxCells.toLocaleString("en")} cells)`,
+        );
+      }
+    }
   }
+}
+
+const WORKSHEET_PART = /^xl\/worksheets\/[^/]+\.xml$/i;
+/** `<row …>` and `<c …>` elements, with or without a namespace prefix. */
+const ROW_TAG = /<(?:[A-Za-z_][\w.-]*:)?row[\s>/]/g;
+const CELL_TAG = /<(?:[A-Za-z_][\w.-]*:)?c[\s>/]/g;
+
+function countMatches(text: string, pattern: RegExp): number {
+  pattern.lastIndex = 0;
+  let count = 0;
+  while (pattern.exec(text) !== null) count += 1;
+  return count;
 }
