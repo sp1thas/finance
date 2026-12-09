@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readBankFixture } from "@/lib/fixtures/statements";
@@ -18,8 +18,6 @@ let share: typeof import("@/lib/parser/share");
 let dbModule: typeof import("@/db");
 let schema: typeof import("@/db/schema");
 let orm: typeof import("drizzle-orm");
-let ingest: typeof import("@/lib/ingest/file-to-csv");
-let apply: typeof import("@/lib/parser/apply");
 
 beforeAll(async () => {
   useTempHome("parser-share");
@@ -32,8 +30,6 @@ beforeAll(async () => {
   dbModule = await import("@/db");
   schema = await import("@/db/schema");
   orm = await import("drizzle-orm");
-  ingest = await import("@/lib/ingest/file-to-csv");
-  apply = await import("@/lib/parser/apply");
 });
 
 type Upload = {
@@ -293,24 +289,5 @@ describe("parser import rejects invalid files", () => {
     const stored = dbModule.getDb().select().from(schema.parsers).where(orm.eq(schema.parsers.id, parser.id)).get()!;
     expect(stored.sampleHeader).toBe("[]");
     expect(stored.notes).toBe("Imported from a parser file: Example Greek bank, semicolon CSV (synthetic)");
-  });
-});
-
-describe("the parsers folder", () => {
-  const fixtureFor: Record<string, string> = {
-    "example-greek-windows-1253.json": "greek-windows-1253",
-    "example-debit-credit-semicolon.json": "savings-2026-01",
-  };
-
-  it("holds only valid parser files, each reading its synthetic fixture", async () => {
-    const files = readdirSync(join(process.cwd(), "parsers")).filter((name) => name.endsWith(".json"));
-    expect(files.sort()).toEqual(Object.keys(fixtureFor).sort());
-    for (const name of files) {
-      const file = share.readParserFile(readFileSync(join(process.cwd(), "parsers", name), "utf8"));
-      const { csv } = await ingest.fileToCsv(readBankFixture(fixtureFor[name]), `${name}.csv`, {});
-      const parsed = apply.applyParserSpec(csv, file.spec);
-      expect(apply.hasBlockingAnomalies(parsed)).toBe(false);
-      expect(parsed.transactions.length).toBeGreaterThan(0);
-    }
   });
 });

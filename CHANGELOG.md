@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Contributor guide and a starter backlog. [CONTRIBUTING.md](CONTRIBUTING.md) now covers setup on Node 24, the checks and coverage gate, migration rules (append only, hash-pinned in `migrate.test.ts`), the en+el rule for UI strings, pull request and commit style, and a step-by-step guide to adding a bank parser. Community parsers ship with a synthetic sample in `fixtures/parsers/` and an entry in `src/lib/__tests__/community-parsers.test.ts`, which checks every file in `parsers/` validates, reads its sample with no undeclared skipped rows, and gets the expected count and first transaction. `parsers/README.md` gains a reference of every spec field. A **New bank parser** issue form asks for the header row and invented sample lines only, never a real statement, and starter issues are labelled `good first issue`.
 - Greek and English UI, and a light theme.
   - A small in-repo i18n layer (`src/lib/i18n/`): typed, flat dictionaries per screen in `messages/en` and `messages/el`, `{name}` placeholders, plurals via `Intl.PluralRules`, and English as the fallback for a missing Greek key. Server components use `getT`/`getFormat`, client components `useT`/`useFormat`. Only the locale code crosses to the client, so there is no new dependency.
   - Every screen is converted: navigation, Overview, Analytics, Reports and the print view, Import, Accounts, Review, Transactions, Transfers, Rules, Parsers, Categories, Context, E-spending, Export, Settings, login and setup. The e-spending copy (`src/lib/tax/copy.ts`) moved into the dictionaries, with Greek tax terms in ΑΑΔΕ / ΚΦΕ wording. Category paths, bank text, export columns, API errors and model prompts stay English.
@@ -59,6 +60,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
 
 ### Fixed
+- The "Report a security vulnerability" link in the issue chooser pointed at the repository's old name.
 - A UTF-8 statement that contains a literal U+FFFD character is no longer re-read as windows-1253 (which garbled every Greek letter in it); decoding now falls back only when the bytes are not valid UTF-8. Found by fuzzing.
 - The heuristic spec guess no longer throws on odd files (a single column, an empty or unnamed header cell, more than 200 blank lines after the header); it returns a valid spec whose placeholder columns show up as a missing-column anomaly in the preview. Found by fuzzing.
 - `schema.ts` now declares the `mcp_audit_at` index that the migrations already create.
