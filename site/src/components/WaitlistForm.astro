@@ -1,0 +1,135 @@
+---
+// The cloud waitlist sign-up. Renders the MailerLite form only when waitlistForm() returns
+// settings (repository variables set at build time); otherwise an "opens soon" notice and no
+// form. No MailerLite script is loaded: the form is plain HTML that posts to MailerLite's
+// subscribe endpoint, enhanced by the small script below, so the browser contacts MailerLite
+// only when someone presses the button.
+import { waitlistForm } from '../../site.config.mjs';
+
+const settings = waitlistForm();
+const prices = [
+  ['0', 'Nothing: I would self-host'],
+  ['under-4', 'Less than €4'],
+  ['4-6', '€4 to €6'],
+  ['6-10', '€6 to €10'],
+  ['over-10', 'More than €10'],
+];
+---
+
+{
+  settings ? (
+    <form
+      class="waitlist-form not-content"
+      data-waitlist="open"
+      action={settings.action}
+      method="post"
+    >
+      <label for="waitlist-email">Email address</label>
+      <input
+        id="waitlist-email"
+        type="email"
+        name="fields[email]"
+        autocomplete="email"
+        required
+        maxlength="254"
+      />
+      {settings.priceField && (
+        <>
+          <label for="waitlist-price">
+            Optional: what would you pay per household per month for the hosted version?
+          </label>
+          <select id="waitlist-price" name={`fields[${settings.priceField}]`}>
+            <option value="">Prefer not to say</option>
+            {prices.map(([value, text]) => (
+              <option value={value}>{text}</option>
+            ))}
+          </select>
+        </>
+      )}
+      <input type="hidden" name="ml-submit" value="1" />
+      <input type="hidden" name="anticsrf" value="true" />
+      <button type="submit">Join the waitlist</button>
+      <p class="waitlist-small">
+        By joining you agree to the privacy notice below. MailerLite will email you a link to
+        confirm; you are only on the list once you click it.
+      </p>
+      <p class="waitlist-status" role="status" aria-live="polite" hidden />
+    </form>
+  ) : (
+    <div class="waitlist-soon not-content" data-waitlist="soon">
+      <p>
+        <strong>The waitlist opens soon.</strong> The sign-up form is not live yet. Watch the{' '}
+        <a href="https://github.com/sp1thas/pennyloom/issues/41">waitlist issue</a> or star the
+        repository to hear when it is.
+      </p>
+    </div>
+  )
+}
+
+<script>
+  // Submits in the background so the visitor stays on the page. The request is sent with
+  // mode "no-cors", so its answer cannot be read; the input is validated by the browser first
+  // and MailerLite's confirmation email is the real acknowledgement.
+  const form = document.querySelector<HTMLFormElement>('form[data-waitlist="open"]');
+  const status = form?.querySelector<HTMLElement>('.waitlist-status');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (button) button.disabled = true;
+    try {
+      await fetch(form.action, { method: 'POST', body: new FormData(form), mode: 'no-cors' });
+      form.reset();
+      if (status) status.textContent = 'Thanks. Check your inbox and click the confirmation link to join.';
+    } catch {
+      if (status) status.textContent = 'MailerLite could not be reached. Please try again later.';
+      if (button) button.disabled = false;
+    }
+    if (status) status.hidden = false;
+  });
+</script>
+
+<style>
+  .waitlist-form,
+  .waitlist-soon {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 32rem;
+    margin-block: 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background: var(--sl-color-gray-6);
+  }
+  .waitlist-form input,
+  .waitlist-form select {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.375rem;
+    background: var(--sl-color-black);
+    color: var(--sl-color-white);
+    font: inherit;
+  }
+  .waitlist-form button {
+    justify-self: start;
+    margin-top: 0.5rem;
+    padding: 0.5rem 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sl-color-accent);
+    color: var(--sl-color-black);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .waitlist-form button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .waitlist-small {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+  .waitlist-soon p {
+    margin: 0;
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+title: Hosted Pennyloom waitlist
+description: Join the waitlist for a possible hosted (cloud) version of Pennyloom. Email only, double opt-in, EU processor, unsubscribe any time.
+editUrl: false
+---
+
+import WaitlistForm from '../../components/WaitlistForm.astro';
+import { page, waitlistForm } from '../../../site.config.mjs';
+
+export const form = waitlistForm();
+
+Pennyloom is self-hosted, and it stays that way: free, AGPL-3.0, with no feature held back. Some
+households will not run a server, though. This list measures whether enough of them want a
+**hosted version** to make building one worth it.
+
+## What the hosted version would be
+
+The same app as the self-hosted one, run for you in the EU: sign in, upload a statement, get the
+same categorised CSV and reports. Each household would get its own encrypted database, and
+leaving would be a download you can run on your own machine. The details are in the
+<a href={page('cloud/design')}>cloud design draft</a>.
+
+It does not exist yet, and may never. The draft is the input to a go/no-go decision
+([#44](https://github.com/sp1thas/pennyloom/issues/44)), and this waitlist is part of the evidence
+for it.
+
+## What joining means
+
+- You get an email when the hosted version opens for testing, or when it is decided not to build it.
+- You may get one short survey on price and needs
+  ([#43](https://github.com/sp1thas/pennyloom/issues/43)). The working assumption is about €4 to
+  €6 per household per month, with a bank-sync tier later; the survey is there to test it.
+- Nothing else: no newsletter, no marketing, and the list is never sold or shared.
+
+<WaitlistForm />
+
+## Privacy notice
+
+- **What is collected:** your email address{form?.priceField ? ', and your answer to the optional price question if you give one' : ''}.
+  MailerLite also records when and from which form you signed up and when you confirmed, as proof
+  of consent.
+- **Why:** only to tell you about the hosted version and to send the survey described above. The
+  legal basis is your consent (GDPR Art. 6(1)(a)), which you can withdraw at any time.
+- **Who processes it:** [MailerLite](https://www.mailerlite.com/legal/privacy-policy) (UAB
+  MailerLite, Lithuania, EU) stores the list and sends the emails on our behalf, under its
+  [data processing agreement](https://www.mailerlite.com/legal/data-processing-agreement).
+  No MailerLite script runs on this page; your browser contacts MailerLite only when you press
+  **Join the waitlist**.
+- **Confirmation:** sign-up is double opt-in. You are only added once you click the link in the
+  confirmation email; an unconfirmed address is not used.
+- **How long:** until you unsubscribe or ask for deletion. If the hosted version is not built, the
+  whole list is deleted within 30 days of that decision.
+- **Unsubscribe or delete:** every email has an unsubscribe link. To have your address deleted,
+  or to ask what is stored about you, write to {form ? <a href={`mailto:${form.contact}`}>{form.contact}</a> : 'the contact published here when the waitlist opens'}.
