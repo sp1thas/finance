@@ -1,8 +1,9 @@
 // Copies the repo's docs/*.md, CONTRIBUTING.md and SECURITY.md into the Starlight content
 // folder, so docs/ stays the single source (docs-as-code). Also writes src/generated/meta.json
-// with the Docker image pinned in docker-compose.yml, for the landing page. The generated
-// files are git-ignored; this runs before every `npm run dev` and `npm run build`.
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// with the Docker image pinned in docker-compose.yml, for the landing page, and copies the demo
+// video and its teaser from docs/assets into public/media. The generated files are git-ignored;
+// this runs before every `npm run dev` and `npm run build`.
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_URL, page } from '../site.config.mjs';
@@ -71,5 +72,12 @@ const image = read('docker-compose.yml').match(/^\s*image:\s*(\S+)/m)?.[1];
 if (!image) throw new Error('docker-compose.yml has no image: line');
 mkdirSync(generated, { recursive: true });
 writeFileSync(join(generated, 'meta.json'), `${JSON.stringify({ image }, null, 2)}\n`);
+
+// The demo video (docs/demo.md) is served by the site itself, so the landing page can play it.
+const media = join(here, '..', 'public', 'media');
+mkdirSync(media, { recursive: true });
+for (const name of ['demo.mp4', 'demo-teaser.gif']) {
+  copyFileSync(join(repo, 'docs', 'assets', name), join(media, name));
+}
 
 console.log(`synced ${sources.length} pages into ${out}; pinned image ${image}`);

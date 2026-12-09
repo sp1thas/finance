@@ -76,4 +76,10 @@ describe("README media", () => {
     const gif = join(ROOT, "docs/assets/main-flow.gif");
     if (existsSync(gif)) expect(statSync(gif).size).toBeLessThan(3 * 1024 * 1024);
   });
+
+  it("keeps the demo teaser under 3 MB and the demo video small enough to stay in git", () => {
+    expect(readme).toContain("docs/assets/demo.mp4");
+    expect(statSync(join(ROOT, "docs/assets/demo-teaser.gif")).size).toBeLessThan(3 * 1024 * 1024);
+    expect(statSync(join(ROOT, "docs/assets/demo.mp4")).size).toBeLessThan(10 * 1024 * 1024);
+  });
 });

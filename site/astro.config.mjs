@@ -20,6 +20,7 @@ export default defineConfig({
         {
           label: 'Guide',
           items: [
+            { label: 'Demo video', slug: 'demo' },
             { label: 'Install', slug: 'install' },
             { label: 'Importing statements', slug: 'importing' },
             { label: 'Rules and categories', slug: 'rules' },

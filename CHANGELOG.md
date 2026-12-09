@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- A two-minute demo video with captions ([docs/demo.md](docs/demo.md)): a CSV from an unknown bank in, a model-written parser after the cost is shown, rules and model suggestions, the categorised CSV out and the monthly report. It is embedded in the README and on the site's landing page as a short teaser GIF, with the full MP4 in `docs/assets/`. `npm run demo-video` re-renders both with Playwright and ffmpeg from a throwaway install with synthetic data. The model answers are replayed from `fixtures/demo-video/model-replay.json` by a local OpenAI-compatible endpoint (`scripts/demo-replay.ts`), so the video is reproducible, needs no API key and costs nothing; it says so on screen. `src/lib/__tests__/demo-video.test.ts` checks the demo statement parses with the replayed parser and every replayed answer passes the app's validation.
+
 ## [0.9.0-beta.1] - 2026-12-09
 
 First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened upload and rule parsing), installs with one command (`docker compose up -d`, a signed multi-arch image on GHCR), backs itself up and restores, and ships with demo data, a threat model, reports, balance reconciliation, a Greek 30% e-spending tracker and a Greek and English UI. Upgrading from v0.4.0: back up, update, start; migrations run automatically after a pre-migration snapshot ([docs/upgrading.md](docs/upgrading.md)).

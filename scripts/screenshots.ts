@@ -16,8 +16,8 @@
  *
  * Output: `<out>/screenshots/*.webp` (needs `cwebp`; PNGs are kept when it is missing) and, with
  * --gif, `<out>/main-flow.gif` (needs `ffmpeg`). The browser is Playwright's Chromium; set
- * PLAYWRIGHT_CHROMIUM_PATH to use another Chromium build. The demo video (#36) can reuse
- * `startServer`, `prepare` and `importFlow` from here, with `recordVideo` on the context.
+ * PLAYWRIGHT_CHROMIUM_PATH to use another Chromium build. The demo video (`scripts/demo-video.ts`)
+ * reuses `startServer`, `prepare`, `api` and `newContext` from here.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -72,8 +72,11 @@ async function waitForHealth(url: string, timeoutMs = 60_000): Promise<void> {
   throw new Error(`Server at ${url} did not become healthy`);
 }
 
-/** Starts the production build on a free loopback port with a new temporary TXN_HOME. */
-export async function startServer(): Promise<{ url: string; stop: () => void; setupCode: string }> {
+/**
+ * Starts the production build on a free loopback port with a new temporary TXN_HOME. `env` adds to
+ * (or overrides) the server environment; the demo video points LLM_BASE_URL at its replay.
+ */
+export async function startServer(env: Record<string, string> = {}): Promise<{ url: string; stop: () => void; setupCode: string }> {
   const home = mkdtempSync(join(tmpdir(), "pennyloom-shots-"));
   const port = await freePort();
   const child: ChildProcess = spawn(
@@ -88,6 +91,7 @@ export async function startServer(): Promise<{ url: string; stop: () => void; se
         LLM_BASE_URL: "",
         LLM_API_KEY: "",
         PENNYLOOM_BACKUP_INTERVAL_HOURS: "0",
+        ...env,
       },
       stdio: ["ignore", "pipe", "inherit"],
     },
@@ -138,7 +142,7 @@ export function marchStatement(): string {
   return `${lines.join("\n")}\n`;
 }
 
-async function api(page: Page, url: string, method: "POST" | "PATCH" | "PUT", path: string, data: unknown) {
+export async function api(page: Page, url: string, method: "POST" | "PATCH" | "PUT", path: string, data: unknown) {
   const response = await page.request.fetch(`${url}${path}`, {
     method,
     data,

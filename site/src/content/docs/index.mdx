@@ -17,7 +17,26 @@ hero:
 
 import { Card, CardGrid, Code, LinkCard } from '@astrojs/starlight/components';
 import meta from '../../generated/meta.json';
-import { page } from '../../../site.config.mjs';
+import { BASE, page } from '../../../site.config.mjs';
+
+## See it in two minutes
+
+<video
+  controls
+  preload="none"
+  poster={`${BASE}/media/demo-teaser.gif`}
+  src={`${BASE}/media/demo.mp4`}
+  style="width: 100%; border-radius: 0.5rem;"
+  aria-label="Demo: a CSV from an unknown bank in, a categorised CSV out, with the cost of every model call"
+>
+  <a href={`${BASE}/media/demo.mp4`}>Download the demo video (MP4)</a>
+</video>
+
+A statement from a bank Pennyloom has never seen goes in; a model writes its parser after
+showing what the call will cost; approved rules categorise most rows and the model suggests the
+rest; one categorised CSV comes out. The data is synthetic and the model answers are replayed
+from a recording, so the demo cost nothing. <a href={`${BASE}/media/demo.mp4`}>Download the MP4</a> ·
+<a href={page('demo')}>shot list and how it is made</a>.
 
 ## What it is
 

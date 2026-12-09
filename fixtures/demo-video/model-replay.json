@@ -1,0 +1,76 @@
+{
+  "about": "Replayed model answers for scripts/demo-video.ts. Synthetic: written for the demo statement in this folder, not captured from any real account. The script serves them from a local OpenAI-compatible endpoint, so the video is reproducible and costs nothing; the token counts and costs are fixed values, shown in the UI as a real call's would be.",
+  "model": "replay/demo-model",
+  "name": "Replayed demo model",
+  "pricing": { "prompt": "0.0000003", "completion": "0.0000025" },
+  "parser": {
+    "usage": { "prompt_tokens": 1840, "completion_tokens": 610, "cost": 0.002077 },
+    "draft": {
+      "prompt": "Semicolon-separated export from Example Credit Union. The first two lines are a title and the account summary; the header is on the third line (Txn Day;Narrative;Money Out;Money In;Running Total) and transactions start right below it. Txn Day is the movement date, written DD.MM.YYYY. Narrative is the description, kept as printed. Money Out holds outflows and Money In holds inflows, both as positive numbers with a comma for decimals and a dot for thousands (1.226,60); an outflow becomes a negative amount. Running Total is the balance after the movement. There is no status, fee or currency column; the account is in EUR. Stop at the first empty line.",
+      "spec": {
+        "delimiter": ";",
+        "quoteChar": "\"",
+        "headerRow": 2,
+        "dataStartRow": 3,
+        "stopOnEmptyRow": true,
+        "columns": {
+          "date": "Txn Day",
+          "valueDate": null,
+          "description": "Narrative",
+          "counterparty": null,
+          "amount": null,
+          "debit": "Money Out",
+          "credit": "Money In",
+          "fee": null,
+          "balance": "Running Total",
+          "status": null,
+          "currency": null,
+          "reference": null
+        },
+        "dateFormat": "DD.MM.YYYY",
+        "decimalFormat": "comma",
+        "thousandsSeparator": "dot",
+        "signConvention": "as-is",
+        "debitIsNegative": true,
+        "statusFilter": null,
+        "feeHandling": "ignore",
+        "descriptionTemplate": null,
+        "currency": "EUR"
+      },
+      "warnings": []
+    }
+  },
+  "categorize": {
+    "usage": { "prompt_tokens": 6230, "completion_tokens": 420, "cost": 0.002919 },
+    "suggestions": [
+      {
+        "match": "HARBOR BAKERY",
+        "categoryPath": "Expenses:Food:Food:Cereals:Bread-and-bakery",
+        "confidence": 0.86,
+        "reason": "A bakery card payment: bread and bakery goods.",
+        "vendor": "HARBOR BAKERY"
+      },
+      {
+        "match": "GREENLEAF PHARMACY",
+        "categoryPath": "Expenses:Health:Medicines-and-health-products:Medicines",
+        "confidence": 0.8,
+        "reason": "A pharmacy purchase, most likely medicines.",
+        "vendor": "GREENLEAF PHARMACY"
+      },
+      {
+        "match": "CITY CINEMA",
+        "categoryPath": "Expenses:Recreation:Recreational-services:Cultural-services",
+        "confidence": 0.88,
+        "reason": "Cinema tickets are a cultural service.",
+        "vendor": "CITY CINEMA"
+      },
+      {
+        "match": "NORTHWIND ELECTRIC",
+        "categoryPath": "Expenses:Housing:Electricity-gas-fuels:Electricity",
+        "confidence": 0.9,
+        "reason": "A direct debit to an electricity supplier.",
+        "vendor": "NORTHWIND ELECTRIC"
+      }
+    ]
+  }
+}

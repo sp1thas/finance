@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "screenshots": "tsx scripts/screenshots.ts"
+    "screenshots": "tsx scripts/screenshots.ts",
+    "demo-video": "tsx scripts/demo-video.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
