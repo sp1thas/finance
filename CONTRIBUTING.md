@@ -62,11 +62,4 @@ Synthetic test fixtures for new bank formats, test coverage for untested areas, 
 
 ## Releasing (maintainers)
 
-1. Move the **Unreleased** entries in [CHANGELOG.md](CHANGELOG.md) under the new version and merge that through a pull request.
-2. Create a **signed, annotated** tag on `main` and push it:
-   ```bash
-   git tag -s v0.2.0 -m "v0.2.0"
-   git push origin v0.2.0
-   ```
-   The signing key (GPG or SSH) must be added to GitHub as a signing key so the tag shows as verified.
-3. The Release workflow checks that the tag is signed and verified, runs typecheck, tests, build and audit, and creates a **draft** GitHub Release with generated notes. Review the draft and publish it. Tags with a hyphen (for example `v0.9.0-beta.1`) become pre-releases.
+See [RELEASING.md](RELEASING.md): bump the version and move the **Unreleased** entries in [CHANGELOG.md](CHANGELOG.md) under it through a pull request, then push a signed, annotated `v*` tag. The Release workflow does the rest (checks, signed multi-arch image, SBOM, GitHub Release with the changelog section as notes).

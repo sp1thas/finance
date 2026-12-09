@@ -3,7 +3,8 @@
 # front instead of changing the bind address (see README, "Network exposure").
 services:
   pennyloom:
-    image: ghcr.io/sp1thas/pennyloom:latest
+    # Pinned to a release. Pre-releases get no `latest` tag; bump this line to upgrade (docs/upgrading.md).
+    image: ghcr.io/sp1thas/pennyloom:0.9.0-beta.1
     # Build from this checkout instead of pulling: `docker compose up -d --build`.
     build: .
     restart: unless-stopped
