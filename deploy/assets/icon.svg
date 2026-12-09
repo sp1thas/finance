@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Pennyloom">
+  <rect width="256" height="256" rx="56" fill="#14532d"/>
+  <circle cx="128" cy="128" r="84" fill="#facc15"/>
+  <circle cx="128" cy="128" r="70" fill="none" stroke="#a16207" stroke-width="6"/>
+  <g stroke="#14532d" stroke-width="10" stroke-linecap="round">
+    <line x1="92" y1="84" x2="92" y2="172"/>
+    <line x1="128" y1="76" x2="128" y2="180"/>
+    <line x1="164" y1="84" x2="164" y2="172"/>
+  </g>
+  <g stroke="#a16207" stroke-width="8" stroke-linecap="round">
+    <line x1="80" y1="108" x2="176" y2="108"/>
+    <line x1="80" y1="148" x2="176" y2="148"/>
+  </g>
+</svg>

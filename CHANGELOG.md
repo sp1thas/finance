@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Distribution listings, prepared for submission ([docs/distribution.md](docs/distribution.md)). All are pinned to `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1`, never `latest`, persist `/data`, and keep the image's hardening.
+  - An Unraid Community Applications template (`deploy/unraid/pennyloom.xml`) with a required, masked `PENNYLOOM_PASSWORD`.
+  - An Umbrel app package in the `umbrel-apps` format (`deploy/umbrel/pennyloom/`). It sits behind `app_proxy` with Umbrel's sign-in kept on, and seeds the app password from `APP_PASSWORD`.
+  - A YunoHost packaging v2 manifest draft for a separate `pennyloom_ynh` repository (`deploy/yunohost/manifest.toml`), with the rest of that package outlined in the docs.
+  - The request text for PikaPods.
+  - Submission steps, paste-ready descriptions, a screenshot list and a placeholder icon (`deploy/assets/`) for the maintainer.
+  - `src/lib/__tests__/distribution.test.ts` checks that the files parse and match the `Dockerfile` and `docker-compose.yml`: image and release, port, volume, hardening, and only environment variables the app reads. New dev dependencies for the test: `yaml`, `smol-toml` and `fast-xml-parser`.
 - Greek and English UI, and a light theme.
   - A small in-repo i18n layer (`src/lib/i18n/`): typed, flat dictionaries per screen in `messages/en` and `messages/el`, `{name}` placeholders, plurals via `Intl.PluralRules`, and English as the fallback for a missing Greek key. Server components use `getT`/`getFormat`, client components `useT`/`useFormat`. Only the locale code crosses to the client, so there is no new dependency.
   - Every screen is converted: navigation, Overview, Analytics, Reports and the print view, Import, Accounts, Review, Transactions, Transfers, Rules, Parsers, Categories, Context, E-spending, Export, Settings, login and setup. The e-spending copy (`src/lib/tax/copy.ts`) moved into the dictionaries, with Greek tax terms in ΑΑΔΕ / ΚΦΕ wording. Category paths, bank text, export columns, API errors and model prompts stay English.
