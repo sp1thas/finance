@@ -50,7 +50,10 @@ export default defineConfig({
         },
         {
           label: 'Project',
-          items: [{ label: 'Contributing', slug: 'contributing' }],
+          items: [
+            { label: 'Compared with other tools', slug: 'comparison' },
+            { label: 'Contributing', slug: 'contributing' },
+          ],
         },
       ],
     }),
