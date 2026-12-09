@@ -54,6 +54,7 @@ export default defineConfig({
           items: [
             { label: 'Compared with other tools', slug: 'comparison' },
             { label: 'Cloud design (draft)', slug: 'cloud/design' },
+            { label: 'Hosted version waitlist', slug: 'waitlist' },
             { label: 'Contributing', slug: 'contributing' },
           ],
         },

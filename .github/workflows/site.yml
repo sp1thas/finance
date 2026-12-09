@@ -37,6 +37,12 @@ jobs:
       # Repository variables for a custom domain; unset means https://sp1thas.github.io/pennyloom/.
       SITE_URL: ${{ vars.SITE_URL }}
       SITE_BASE: ${{ vars.SITE_BASE }}
+      # Cloud waitlist (MailerLite embedded form). Until the account ID, form ID and privacy
+      # contact are all set, /waitlist/ says "opens soon" and renders no form.
+      MAILERLITE_ACCOUNT_ID: ${{ vars.MAILERLITE_ACCOUNT_ID }}
+      MAILERLITE_FORM_ID: ${{ vars.MAILERLITE_FORM_ID }}
+      MAILERLITE_PRICE_FIELD: ${{ vars.MAILERLITE_PRICE_FIELD }}
+      WAITLIST_PRIVACY_CONTACT: ${{ vars.WAITLIST_PRIVACY_CONTACT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +53,9 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+        working-directory: site
+      # Builds the waitlist page with the variables unset and set to synthetic values.
+      - run: npm test
         working-directory: site
       - run: npm run build
         working-directory: site
