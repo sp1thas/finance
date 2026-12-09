@@ -2,10 +2,10 @@ import type { NextConfig } from "next";
 
 /**
  * Sent on every response. Pennyloom is never meant to be framed, so framing is refused outright
- * (clickjacking); a full Content-Security-Policy for scripts and styles is tracked separately.
+ * (clickjacking). The Content-Security-Policy needs a fresh nonce per request, so src/proxy.ts sets
+ * it (src/lib/csp.ts), including `frame-ancestors 'none'`.
  */
 export const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "same-origin" },

@@ -366,9 +366,12 @@ describe("P5 framing (clickjacking) headers (fixed in this review)", () => {
     const all = rules.find((rule) => rule.source === "/:path*");
     const headers = Object.fromEntries((all?.headers ?? []).map((header) => [header.key.toLowerCase(), header.value]));
     expect(headers["x-frame-options"]).toBe("DENY");
-    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("same-origin");
+    // The CSP moved to the proxy so it can carry a per-request nonce (#117); see csp.test.ts.
+    expect(headers["content-security-policy"]).toBeUndefined();
+    const response = await edge("GET", "/login");
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 });
 
