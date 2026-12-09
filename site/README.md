@@ -4,7 +4,7 @@ The landing page and docs at <https://sp1thas.github.io/pennyloom/>, built with 
 
 ## Docs as code
 
-The pages are not edited here. `scripts/sync-docs.mjs` copies `../docs/*.md`, `../CONTRIBUTING.md` and `../SECURITY.md` into `src/content/docs/` before every build, rewrites links between them to site URLs (links to anything else go to GitHub), reads the pinned image from `../docker-compose.yml` for the landing page, and copies the demo video and its teaser (`../docs/assets/demo.mp4`, `demo-teaser.gif`) into `public/media/`. The copies are git-ignored. To change a page, edit the file in `docs/`; every page needs a `# Title` first line. A new page also needs a sidebar entry in `astro.config.mjs`. Only the landing page (`src/content/docs/index.mdx`) lives here.
+The pages are not edited here. `scripts/sync-docs.mjs` copies `../docs/*.md`, the nested pages listed in its `EXTRA_PAGES` (such as `../docs/cloud/design.md`), `../CONTRIBUTING.md` and `../SECURITY.md` into `src/content/docs/` before every build, rewrites links between them to site URLs (links to anything else go to GitHub), reads the pinned image from `../docker-compose.yml` for the landing page, and copies the demo video and its teaser (`../docs/assets/demo.mp4`, `demo-teaser.gif`) into `public/media/`. The copies are git-ignored. To change a page, edit the file in `docs/`; every page needs a `# Title` first line. A new page also needs a sidebar entry in `astro.config.mjs`. Only the landing page (`src/content/docs/index.mdx`) lives here.
 
 ```bash
 cd site
