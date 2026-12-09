@@ -14,6 +14,12 @@ Docs and site: <https://sp1thas.github.io/pennyloom/>
 - **MCP, read-only.** An assistant can query the ledger, budgets and household context over MCP with a revocable token; every change still happens in the UI, where you approve it.
 - **Local-first.** One SQLite file on your machine, loopback-only by default, no account anywhere. The model is optional and can be local (Ollama, LM Studio); you see the exact request and its cost before anything is sent.
 
+## Demo video
+
+[![Teaser: a statement from an unknown bank is uploaded, a model writes its parser after showing the cost, rules and model suggestions categorise the rows](docs/assets/demo-teaser.gif)](docs/assets/demo.mp4)
+
+**[Watch the 2-minute demo (MP4)](docs/assets/demo.mp4)**: a CSV in, a categorised CSV out, and the cost of every model call. Synthetic data; the model answers are replayed from a recording, so it cost nothing. Shot list and how to re-render it: [docs/demo.md](docs/demo.md).
+
 ## Screenshots
 
 All data is the synthetic demo set (**Load demo data**). Regenerate them, and the GIF, with `npm run build && npm run screenshots -- --gif` (see `scripts/screenshots.ts`).
