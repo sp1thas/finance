@@ -15,7 +15,7 @@ Pennyloom ships as one image, `ghcr.io/sp1thas/pennyloom`. Home-server platforms
 
 - **Pinned image.** Every listing uses `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1`, never `latest`. Release tags publish `linux/amd64` and `linux/arm64`. For a new release, update `RELEASE` in the test and the version in every file in `deploy/`; the test fails until they agree.
 - **Data.** Everything lives in `/data` (`TXN_HOME`): the SQLite ledger, settings and the automatic snapshots in `/data/backups`. Each platform mounts it as persistent storage. The image runs as uid 1000.
-- **Sign-in is always on.** The first-run setup page only accepts requests whose `Host` is loopback. Behind a platform proxy, the `Host` is the platform's domain, so the browser setup is refused, and a stranger cannot claim a fresh install. Every listing therefore sets the first password with `PENNYLOOM_PASSWORD`:
+- **Sign-in is always on.** The first-run setup page only accepts requests whose `Host` is loopback. Behind a platform proxy, the `Host` is the platform's domain, so the browser setup is refused. The check only sees the `Host` header, which a client that reaches the port directly can set itself (sp1thas/pennyloom#115), so it is not enough on its own. Every listing therefore sets the first password with `PENNYLOOM_PASSWORD`:
   - Unraid: a required, masked field.
   - Umbrel: the per-install `APP_PASSWORD`, which Umbrel shows to the user.
   - YunoHost: an install question.

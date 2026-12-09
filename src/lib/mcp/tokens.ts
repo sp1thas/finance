@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { desc, eq, isNull, lt, and } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mcpAudit, mcpTokens, settings } from "@/db/schema";
 import { PublicError } from "@/lib/errors";
@@ -10,6 +10,10 @@ export const SCOPE_READ = "read";
 const MAX_NAME = 60;
 const MAX_TOKENS = 25;
 const AUDIT_KEEP = 5000;
+/** Failed (tokenless) calls are kept apart and capped lower, so a flood of them cannot push out real entries. */
+export const AUDIT_KEEP_UNAUTHENTICATED = 500;
+/** Rate-limit key for calls without a valid token; ULID token ids never look like this. */
+export const UNAUTHENTICATED = "unauthenticated";
 const LEGACY_KEY = "mcpToken";
 
 export type McpTokenRecord = {
@@ -123,8 +127,18 @@ export function recordAudit(entry: { tokenId: string | null; method: string | nu
   const db = getDb();
   db.insert(mcpAudit).values({ id: ulid(), at: new Date().toISOString(), ...entry }).run();
   if (Math.random() < 0.02) {
-    const cutoff = db.select({ at: mcpAudit.at }).from(mcpAudit).orderBy(desc(mcpAudit.at)).limit(1).offset(AUDIT_KEEP).get();
-    if (cutoff) db.delete(mcpAudit).where(lt(mcpAudit.at, cutoff.at)).run();
+    // Each class is pruned on its own: entries of calls made with a token are never deleted
+    // to make room for failed ones.
+    const anonymous = entry.tokenId === null;
+    const sameClass = anonymous ? isNull(mcpAudit.tokenId) : isNotNull(mcpAudit.tokenId);
+    const keep = anonymous ? AUDIT_KEEP_UNAUTHENTICATED : AUDIT_KEEP;
+    const newest = db
+      .select({ id: mcpAudit.id })
+      .from(mcpAudit)
+      .where(sameClass)
+      .orderBy(desc(mcpAudit.at), desc(mcpAudit.id))
+      .limit(keep);
+    db.delete(mcpAudit).where(and(sameClass, notInArray(mcpAudit.id, newest))).run();
   }
 }
 
@@ -135,6 +149,9 @@ export function recentAudit(limit = 10): AuditEntry[] {
 // --- rate limiting ------------------------------------------------------------------------
 
 type GlobalCache = typeof globalThis & { __pennyloomMcpRate?: Map<string, number[]> };
+
+/** Calls without a valid token, all clients together, per minute. Past it they are refused unlogged. */
+export const UNAUTHENTICATED_PER_MINUTE = 30;
 
 export function rateLimitPerMinute(): number {
   const raw = Number(process.env.PENNYLOOM_MCP_RATE_LIMIT);

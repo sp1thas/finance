@@ -1,6 +1,14 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { buildMcpServer } from "@/lib/mcp/server";
-import { authenticateToken, rateLimit, recordAudit } from "@/lib/mcp/tokens";
+import { PublicError } from "@/lib/errors";
+import { bufferBodyWithCap } from "@/lib/ingest/limits";
+import {
+  authenticateToken,
+  rateLimit,
+  recordAudit,
+  UNAUTHENTICATED,
+  UNAUTHENTICATED_PER_MINUTE,
+} from "@/lib/mcp/tokens";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,6 +45,14 @@ export async function POST(request: Request) {
   const bearer = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
   const token = authenticateToken(bearer);
   if (!token) {
+    // Failed calls write to the audit log, so they are rate limited too (all clients together):
+    // past the limit they are refused without a log entry.
+    const anonymousWait = rateLimit(UNAUTHENTICATED, Date.now(), UNAUTHENTICATED_PER_MINUTE);
+    if (anonymousWait > 0) {
+      return rpc(429, -32002, `Rate limit exceeded; retry in ${anonymousWait} seconds`, {
+        "retry-after": String(anonymousWait),
+      });
+    }
     recordAudit({ tokenId: null, method: null, tool: null, status: 401 });
     return rpc(401, -32001, "Unauthorized: send Authorization: Bearer <token>");
   }
@@ -49,7 +65,14 @@ export async function POST(request: Request) {
 
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > MAX_BODY) return rpc(413, -32003, "Request too large");
-  const text = await request.text();
+  let text: string;
+  try {
+    // Counted while it streams, so a chunked body without Content-Length is not buffered whole.
+    text = await (await bufferBodyWithCap(request, MAX_BODY)).text();
+  } catch (error) {
+    if (error instanceof PublicError && error.status === 413) return rpc(413, -32003, "Request too large");
+    throw error;
+  }
   if (text.length > MAX_BODY) return rpc(413, -32003, "Request too large");
   const { method, tool } = describeCall(text);
 

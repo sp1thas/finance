@@ -36,4 +36,6 @@ Pennyloom is a local-first, single-user app. It binds to loopback by default and
 - injection through bank text (CSV/formula injection in exports, prompt injection into the model calls)
 - leakage of the LLM API key or of ledger data
 
+Reviewers: the scope, claims to test, setup with synthetic data and a findings template are in [docs/review/brief.md](docs/review/brief.md), with the maintainers' own pre-review in [docs/review/internal-pre-review.md](docs/review/internal-pre-review.md).
+
 Out of scope: vulnerabilities in third-party dependencies with no demonstrated impact on this app (please report those upstream), and social engineering.
