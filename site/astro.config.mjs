@@ -53,6 +53,7 @@ export default defineConfig({
           label: 'Project',
           items: [
             { label: 'Compared with other tools', slug: 'comparison' },
+            { label: 'Cloud design (draft)', slug: 'cloud/design' },
             { label: 'Contributing', slug: 'contributing' },
           ],
         },
