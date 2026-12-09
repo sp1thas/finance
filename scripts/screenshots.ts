@@ -5,11 +5,12 @@
  *
  *   npx playwright install chromium     # once
  *   npm run build
- *   npm run screenshots -- [--out docs/assets] [--gif] [--url http://127.0.0.1:3000]
+ *   npm run screenshots -- [--out docs/assets] [--gif] [--url http://127.0.0.1:3000 --setup-code XXXX-...]
  *
- * Without --url it starts `next start` itself on a free port with a new temporary TXN_HOME and
- * deletes that directory afterwards. With --url the server must be fresh (no password yet). Either
- * way it completes first-run setup with a random throwaway password, clicks **Load demo data**,
+ * Without --url it starts `next start` itself on a free port with a new temporary TXN_HOME, reads
+ * the one-time setup code from its output and deletes that directory afterwards. With --url the
+ * server must be fresh (no password yet) and `--setup-code` (or `PENNYLOOM_SETUP_CODE`) is the code
+ * it printed. Either way it completes first-run setup with a random throwaway password, clicks **Load demo data**,
  * adds a few rules and a synthetic income for the e-spending tracker, imports one more synthetic
  * statement through the wizard, and captures every screen at 1440x900.
  *
@@ -29,17 +30,19 @@ import { chromium, type Browser, type BrowserContext, type Page } from "playwrig
 
 export const VIEWPORT = { width: 1440, height: 900 };
 
-type Options = { out: string; gif: boolean; url: string | null };
+type Options = { out: string; gif: boolean; url: string | null; setupCode: string };
 
 function parseArgs(argv: string[]): Options {
-  const options: Options = { out: "docs/assets", gif: false, url: null };
+  const options: Options = { out: "docs/assets", gif: false, url: null, setupCode: process.env.PENNYLOOM_SETUP_CODE ?? "" };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === "--out") options.out = argv[++i];
     else if (flag === "--gif") options.gif = true;
     else if (flag === "--url") options.url = argv[++i].replace(/\/$/, "");
+    else if (flag === "--setup-code") options.setupCode = argv[++i];
     else throw new Error(`Unknown argument ${flag}`);
   }
+  if (options.url && !options.setupCode) throw new Error("--url needs --setup-code: copy it from that server's log");
   return options;
 }
 
@@ -70,7 +73,7 @@ async function waitForHealth(url: string, timeoutMs = 60_000): Promise<void> {
 }
 
 /** Starts the production build on a free loopback port with a new temporary TXN_HOME. */
-export async function startServer(): Promise<{ url: string; stop: () => void }> {
+export async function startServer(): Promise<{ url: string; stop: () => void; setupCode: string }> {
   const home = mkdtempSync(join(tmpdir(), "pennyloom-shots-"));
   const port = await freePort();
   const child: ChildProcess = spawn(
@@ -86,9 +89,16 @@ export async function startServer(): Promise<{ url: string; stop: () => void }> 
         LLM_API_KEY: "",
         PENNYLOOM_BACKUP_INTERVAL_HOURS: "0",
       },
-      stdio: ["ignore", "ignore", "inherit"],
+      stdio: ["ignore", "pipe", "inherit"],
     },
   );
+  // A fresh install prints its one-time setup code to stdout (#115).
+  let setupCode = "";
+  child.stdout?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => {
+    const match = /Pennyloom first-run setup code: ([0-9A-Z-]+)/.exec(chunk);
+    if (match) setupCode = match[1];
+  });
   const url = `http://127.0.0.1:${port}`;
   const stop = () => {
     child.kill("SIGTERM");
@@ -96,11 +106,13 @@ export async function startServer(): Promise<{ url: string; stop: () => void }> 
   };
   try {
     await waitForHealth(url);
+    for (let i = 0; !setupCode && i < 100; i += 1) await new Promise((done) => setTimeout(done, 100));
+    if (!setupCode) throw new Error("The server printed no first-run setup code");
   } catch (error) {
     stop();
     throw error;
   }
-  return { url, stop };
+  return { url, stop, setupCode };
 }
 
 /** A synthetic March export of the demo checking account, in the same shape as the January one. */
@@ -137,9 +149,10 @@ async function api(page: Page, url: string, method: "POST" | "PATCH" | "PUT", pa
 }
 
 /** First-run setup with a throwaway password, demo data, a few rules and a synthetic income. */
-export async function prepare(page: Page, url: string): Promise<void> {
+export async function prepare(page: Page, url: string, setupCode: string): Promise<void> {
   const password = randomBytes(18).toString("base64url");
   await page.goto(`${url}/setup`);
+  await page.locator('input[autocomplete="one-time-code"]').fill(setupCode);
   const fields = page.locator('input[type="password"]');
   await fields.nth(0).fill(password);
   await fields.nth(1).fill(password);
@@ -340,13 +353,15 @@ function toGif(frames: string[], target: string, seconds = 2): void {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const server = options.url ? { url: options.url, stop: () => {} } : await startServer();
+  const server = options.url
+    ? { url: options.url, stop: () => {}, setupCode: options.setupCode }
+    : await startServer();
   const raw = mkdtempSync(join(tmpdir(), "pennyloom-png-"));
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined });
   try {
     const dark = await newContext(browser, server.url, "dark");
     const page = await dark.newPage();
-    await prepare(page, server.url);
+    await prepare(page, server.url, server.setupCode);
     const flow: string[] = [];
     await importFlow(page, server.url, raw, flow);
     flow.push(...(await shootAll(page, server.url, raw, FLOW_AFTER_IMPORT)));

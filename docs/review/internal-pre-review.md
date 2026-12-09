@@ -20,7 +20,7 @@ Before inviting outside reviewers (sp1thas/pennyloom#39, brief in [brief.md](bri
 | F7 | MCP endpoint read a chunked body whole before checking its size | Low | Fixed |
 | F8 | Restore accepted a backup containing triggers or views, which would then run inside the app | Low | Fixed |
 | F9 | Signing out does not revoke a copied session token (stateless, valid 7 days) | Low | Fixed after the review: server-side sessions (sp1thas/pennyloom#116) |
-| F10 | No framing protection headers | Low | Fixed (framing, `nosniff`, referrer); script CSP filed: sp1thas/pennyloom#117 |
+| F10 | No framing protection headers | Low | Fixed (framing, `nosniff`, referrer); nonce-based script and style CSP fixed after the review (sp1thas/pennyloom#117) |
 | F11 | A JSON body of `null` crashed handlers with a 500 | Info | Fixed |
 | F12 | Malformed workbook XML (DOCTYPE entities) answered 500 instead of 422 | Info | Fixed |
 
@@ -58,7 +58,7 @@ No high-severity finding. Everything else probed held; details below.
 
 - **Probe:** `POST`/`PUT`/`PATCH`/`DELETE` (and lower-case `post`) with look-alike origins: other port, `localhost:3000.evil.example`, `localhost:3000@evil.example`, the host in a query string, `null`; foreign `Origin` with a same-origin `Referer`; cross-origin sign-in, sign-out and setup; `OPTIONS` without a session; cookie attributes; response headers.
 - **Result:** all cross-origin variants refused with 403; the `Referer` fallback is used only when `Origin` is missing or `null`; `OPTIONS` still needs a session; the cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`. **F10:** no header refused framing. `SameSite=Strict` already keeps a framed copy signed out, so this was defence in depth.
-- **Fix:** `next.config.ts` now sends `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every path. A nonce-based script and style policy is filed as sp1thas/pennyloom#117.
+- **Fix:** `next.config.ts` now sends `Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin` on every path. A nonce-based script and style policy was filed as sp1thas/pennyloom#117, since fixed: the proxy sends the whole policy with a per-request nonce, and `next.config.ts` keeps the other three headers.
 - **Severity:** F10 low.
 
 ### P6 Open redirect after sign-in

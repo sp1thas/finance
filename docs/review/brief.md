@@ -23,7 +23,7 @@ Commit: the latest `main` (or the commit named in your invitation). Release: 0.9
 | First-run setup code | `src/app/api/auth/setup/route.ts`, `src/lib/auth/setup-code.ts` | First password only with the one-time code printed to the server log at start (140 bits, SHA-256 kept in memory, constant-time compare, charged to the login throttle, forgotten after setup). Not printed when `PENNYLOOM_PASSWORD` seeds the password. The `Host` header is not consulted (sp1thas/pennyloom#115). |
 | Sign-in redirect | `src/app/login/page.tsx`, `src/lib/auth/redirect.ts` (`safeNextPath`) | `?next=` limited to a path on this app. |
 | CSRF / origin | `src/lib/auth/origin.ts` (`isSameOrigin`) | Unsafe methods need `Origin` (or, when `Origin` is absent or `null`, `Referer`) whose host equals `Host`. Neither header: refused. |
-| Security headers | `next.config.ts` (`SECURITY_HEADERS`) | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`. No script CSP yet (sp1thas/pennyloom#117). |
+| Security headers | `next.config.ts` (`SECURITY_HEADERS`), `src/lib/csp.ts`, `src/proxy.ts` | `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin` on every path. Per-request nonce CSP from the proxy: `script-src 'self' 'nonce-…' 'strict-dynamic'`, `style-src 'self' 'nonce-…'`, `style-src-attr 'unsafe-inline'`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` (sp1thas/pennyloom#117). |
 | Error responses | `src/lib/server/http.ts` (`fail`, `readJson`) | Unknown errors become a generic 500 with an error id; details only in the server log. |
 
 ### 2. MCP token authentication at `/api/mcp`

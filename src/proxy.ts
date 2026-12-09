@@ -5,6 +5,7 @@ import { SESSION_COOKIE } from "@/lib/auth/session";
 import { validateSession } from "@/lib/auth/sessions";
 import { ensureSetupCode, hasSetupCode } from "@/lib/auth/setup-code";
 import { isConfigured, seedPasswordFromEnv } from "@/lib/auth/store";
+import { contentSecurityPolicy, createNonce } from "@/lib/csp";
 
 const PUBLIC_PAGES = new Set(["/login", "/setup"]);
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/setup"]);
@@ -20,17 +21,26 @@ function deny(request: NextRequest, status: number, message: string) {
   return new NextResponse(message, { status });
 }
 
+/**
+ * Every response that passes through here carries a Content-Security-Policy with a fresh nonce
+ * (#117). Forwarded requests also carry it, which is how Next.js finds the nonce to put on its
+ * scripts while rendering.
+ */
 export async function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicy(createNonce());
+  let response: NextResponse;
   try {
-    return await guard(request);
+    response = await guard(request, csp);
   } catch (error) {
     // A database from a newer Pennyloom is refused on open; say so instead of a generic 500.
-    if (error instanceof SchemaTooNewError) return deny(request, error.status, error.message);
-    throw error;
+    if (!(error instanceof SchemaTooNewError)) throw error;
+    response = deny(request, error.status, error.message);
   }
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
-async function guard(request: NextRequest) {
+async function guard(request: NextRequest, csp: string): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   if (pathname === MCP_ENDPOINT) return NextResponse.next();
   // Only reads skip sign-in here; any other method on it goes through the normal checks below.
@@ -52,15 +62,15 @@ async function guard(request: NextRequest) {
   if (!isConfigured()) {
     // Normally printed at startup (src/instrumentation.ts); this covers a database emptied since.
     if (!hasSetupCode()) await ensureSetupCode();
-    if (pathname === "/setup" || pathname === "/api/auth/setup") return withBareLayout(request);
+    if (pathname === "/setup" || pathname === "/api/auth/setup") return withBareLayout(request, csp);
     if (isApi) return NextResponse.json({ error: "Setup required: open /setup first" }, { status: 401 });
     return NextResponse.redirect(new URL("/setup", request.url));
   }
 
-  if (isPublic) return withBareLayout(request);
+  if (isPublic) return withBareLayout(request, csp);
 
   if (validateSession(request.cookies.get(SESSION_COOKIE)?.value)) {
-    return forward(request, BARE_PAGES.has(pathname));
+    return forward(request, BARE_PAGES.has(pathname), csp);
   }
 
   if (isApi) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
@@ -70,15 +80,19 @@ async function guard(request: NextRequest) {
 }
 
 /** Login and setup render without the app chrome (sidebar, ledger counts). */
-function withBareLayout(request: NextRequest) {
-  return forward(request, PUBLIC_PAGES.has(request.nextUrl.pathname));
+function withBareLayout(request: NextRequest, csp: string) {
+  return forward(request, PUBLIC_PAGES.has(request.nextUrl.pathname), csp);
 }
 
-/** Always overwrites the marker header, so a client cannot set it itself. */
-function forward(request: NextRequest, bare: boolean) {
+/**
+ * Always overwrites the marker and policy headers, so a client cannot set them itself: Next.js
+ * takes the nonce from the request's `Content-Security-Policy` header.
+ */
+function forward(request: NextRequest, bare: boolean, csp: string) {
   const headers = new Headers(request.headers);
   headers.delete("x-pennyloom-bare");
   if (bare) headers.set("x-pennyloom-bare", "1");
+  headers.set("content-security-policy", csp);
   return NextResponse.next({ request: { headers } });
 }
 
