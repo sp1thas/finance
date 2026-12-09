@@ -21,6 +21,7 @@ data
 .env*
 
 # Not needed in the image
+site
 ROADMAP.md
 Dockerfile
 docker-compose.yml
