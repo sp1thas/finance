@@ -66,7 +66,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 | T9 | Instructions hidden in bank text steer the model | Text sent as data, output validated and constrained, results stay suggestions, settings and rules cannot be changed by output; corpus tested in CI | sp1thas/pennyloom#14 |
 | T10 | A vulnerable dependency in the upload path (zip slip in `unzipper`) | Override to a patched release; `npm audit` gates CI | sp1thas/pennyloom#71 |
 | T11 | Running on an unsupported Node crashes or misbehaves | Node 22 declared in `engines`, `.nvmrc`, README | sp1thas/pennyloom#69 |
-| T12 | Supply-chain and CI tampering | Actions pinned by SHA, Dependabot, CodeQL, signed-tag releases, branch protection | sp1thas/pennyloom#3, #5, #6 |
+| T12 | Supply-chain and CI tampering | Actions pinned by SHA, Dependabot, CodeQL, signed-tag releases, branch protection; release images signed with cosign (keyless) with build provenance, CycloneDX SBOM on each release (RELEASING.md) | sp1thas/pennyloom#3, #5, #6 |
 | T13 | A compromised app process in the container writes outside its data or escalates | Non-root user, read-only root filesystem, no capabilities, `no-new-privileges`, base image pinned by digest; images pushed to GHCR only from signed `v*` tags | sp1thas/pennyloom#21 |
 
 ## When it is exposed
