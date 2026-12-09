@@ -11,6 +11,8 @@ curl -fsSLO https://raw.githubusercontent.com/sp1thas/pennyloom/main/docker-comp
 docker compose up -d
 ```
 
+The pinned `0.9.0-beta.1` image is not on GHCR yet, because the release tag that publishes it is still pending. Until then, run `docker compose up -d --build` from a checkout to build the same image locally.
+
 Then open `http://localhost:3000` and choose a password. For a headless start, put `PENNYLOOM_PASSWORD` (at least 12 characters) in a `.env` file next to the compose file before the first start. The same file can hold `OPENROUTER_API_KEY`, or `LLM_BASE_URL` and `LLM_API_KEY` for a local model server ([llm-endpoints.md](llm-endpoints.md)); all of them can also be set later in Settings. From inside the container, a model server on the Docker host is `http://host.docker.internal:<port>/v1`, not `localhost`.
 
 What the compose file sets up:
