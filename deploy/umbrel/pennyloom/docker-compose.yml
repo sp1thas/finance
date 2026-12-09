@@ -1,0 +1,39 @@
+# Umbrel App Store package for Pennyloom (umbrel-apps format: copy this folder to the root of
+# getumbrel/umbrel-apps as `pennyloom/`). Kept in sync with the repository Dockerfile and
+# docker-compose.yml by src/lib/__tests__/distribution.test.ts. Steps: docs/distribution.md#umbrel.
+#
+# Before submitting, append the multi-arch index digest to the image:
+#   docker buildx imagetools inspect ghcr.io/sp1thas/pennyloom:0.9.0-beta.1
+# and use `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1@sha256:<index digest>`.
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # <app-id>_<service-name>_1, injected by umbrelOS.
+      APP_HOST: pennyloom_web_1
+      APP_PORT: 3000
+      # Umbrel's own sign-in stays on in front of the app. Only the MCP endpoint skips it:
+      # MCP clients cannot pass Umbrel's login, and the endpoint has its own read-only bearer
+      # tokens, rate limit and audit log.
+      PROXY_AUTH_WHITELIST: "/api/mcp"
+
+  web:
+    image: ghcr.io/sp1thas/pennyloom:0.9.0-beta.1
+    restart: on-failure
+    init: true
+    stop_grace_period: 30s
+    environment:
+      # The browser setup page only accepts requests from the server itself, so behind the
+      # Umbrel proxy the password comes from here. umbrelOS shows it to the user
+      # (deterministicPassword in umbrel-app.yml).
+      PENNYLOOM_PASSWORD: ${APP_PASSWORD}
+    volumes:
+      # The image runs as uid 1000, the owner of ${APP_DATA_DIR} on umbrelOS.
+      - ${APP_DATA_DIR}/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

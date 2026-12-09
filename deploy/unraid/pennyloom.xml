@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+  Unraid Community Applications template for Pennyloom.
+  Kept in sync with Dockerfile and docker-compose.yml by src/lib/__tests__/distribution.test.ts.
+  Submission steps: docs/distribution.md#unraid.
+-->
+<Container version="2">
+  <Name>Pennyloom</Name>
+  <Repository>ghcr.io/sp1thas/pennyloom:0.9.0-beta.1</Repository>
+  <Registry>https://github.com/sp1thas/pennyloom/pkgs/container/pennyloom</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/sp1thas/pennyloom/issues</Support>
+  <Project>https://github.com/sp1thas/pennyloom</Project>
+  <Overview>Pennyloom is a local-first bank statement categoriser: upload CSV or XLSX statements from any bank, review AI-suggested categories (COICOP 2018) and approved rules, and export one categorised CSV. The model is optional and pluggable (OpenRouter or any OpenAI-compatible endpoint such as Ollama); your ledger stays in a SQLite database in appdata.[br][br]
+[b]Before the first start:[/b] set Sign-in password (at least 12 characters). Browser setup is only accepted from the server itself, so on Unraid the password must come from this field. The container runs as uid 1000: create the appdata folder and give it to that user first, for example [code]mkdir -p /mnt/user/appdata/pennyloom &amp;&amp; chown 1000:1000 /mnt/user/appdata/pennyloom[/code].[br][br]
+The web UI is plain HTTP. To reach it from outside your LAN, put an HTTPS reverse proxy (for example SWAG or Nginx Proxy Manager) in front instead of forwarding the port.</Overview>
+  <Category>Tools: Productivity:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/sp1thas/pennyloom/main/deploy/unraid/pennyloom.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/sp1thas/pennyloom/main/deploy/assets/icon.png</Icon>
+  <ExtraParams>--init --read-only --tmpfs /tmp:size=64m,mode=1777 --tmpfs /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700 --cap-drop=ALL --security-opt no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>The appdata folder must be writable by uid 1000 (see Overview). Set a sign-in password before the first start.</Requires>
+  <Config Name="Web UI port" Target="3000" Default="3000" Mode="tcp" Description="Port of the web interface (plain HTTP). Use an HTTPS reverse proxy for access from outside the LAN." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/pennyloom" Mode="rw" Description="TXN_HOME: the SQLite ledger, settings and automatic backups. Must be writable by uid 1000." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pennyloom</Config>
+  <Config Name="Sign-in password" Target="PENNYLOOM_PASSWORD" Default="" Mode="" Description="Sets the sign-in password on first start (at least 12 characters). Used only while no password exists; change it later in Settings." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="OpenRouter API key" Target="OPENROUTER_API_KEY" Default="" Mode="" Description="Optional. Can also be set later in Settings." Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="LLM base URL" Target="LLM_BASE_URL" Default="" Mode="" Description="Optional: an OpenAI-compatible endpoint instead of OpenRouter, for example http://192.168.1.10:11434/v1 for Ollama." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="LLM API key" Target="LLM_API_KEY" Default="" Mode="" Description="Optional API key for the custom LLM endpoint." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Backup interval (hours)" Target="PENNYLOOM_BACKUP_INTERVAL_HOURS" Default="24" Mode="" Description="Hours between automatic database snapshots in /data/backups." Type="Variable" Display="advanced" Required="false" Mask="false">24</Config>
+  <Config Name="Backups kept" Target="PENNYLOOM_BACKUP_KEEP" Default="7" Mode="" Description="How many automatic snapshots to keep." Type="Variable" Display="advanced" Required="false" Mask="false">7</Config>
+</Container>

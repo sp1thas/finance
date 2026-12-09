@@ -1,0 +1,88 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/main/schemas/manifest.v2.schema.json
+#
+# DRAFT manifest for a separate `pennyloom_ynh` repository (YunoHost packaging format v2).
+# YunoHost apps live in their own repository, are installed natively (no Docker) and are
+# listed through YunoHost/apps. This file is a starting point for that repository; it is kept
+# in this repo only so its version, port and data path are checked against the Docker image by
+# src/lib/__tests__/distribution.test.ts. Package layout and steps: docs/distribution.md#yunohost.
+
+packaging_format = 2
+
+id = "pennyloom"
+name = "Pennyloom"
+description.en = "Categorise bank statements locally and export one clean CSV"
+description.fr = "Catégorisez vos relevés bancaires localement et exportez un CSV propre"
+
+version = "0.9.0-beta.1~ynh1"
+
+maintainers = ["sp1thas"]
+
+[upstream]
+license = "AGPL-3.0-only"
+website = "https://github.com/sp1thas/pennyloom"
+admindoc = "https://github.com/sp1thas/pennyloom#readme"
+code = "https://github.com/sp1thas/pennyloom"
+
+[integration]
+yunohost = ">= 12.0"
+helpers_version = "2.1"
+architectures = ["amd64", "arm64"]
+multi_instance = false
+# Pennyloom has its own single-user sign-in; YunoHost users and SSO are not wired in.
+ldap = false
+sso = false
+disk = "300M"
+ram.build = "1500M"
+ram.runtime = "300M"
+
+[install]
+    [install.domain]
+    type = "domain"
+
+    # Next.js is built without a basePath: the app needs a domain (or subdomain) of its own.
+    # scripts/install fails unless path is "/".
+    [install.path]
+    type = "path"
+    default = "/"
+
+    # Ledger data is personal finance data: only YunoHost admins reach the app by default.
+    # The app keeps its own password behind SSOwat as well.
+    [install.init_main_permission]
+    type = "group"
+    default = "admins"
+
+    # The browser setup page only accepts requests from the server itself, so behind nginx the
+    # first password comes from here (written to PENNYLOOM_PASSWORD in the systemd unit's env file).
+    [install.password]
+    type = "password"
+    help.en = "Pennyloom sign-in password, at least 12 characters. You can change it later in Settings."
+
+[resources]
+    [resources.sources.main]
+    url = "https://github.com/sp1thas/pennyloom/archive/refs/tags/v0.9.0-beta.1.tar.gz"
+    sha256 = "FIXME: sha256 of the release tarball"
+    autoupdate.strategy = "latest_github_release"
+
+    [resources.system_user]
+
+    [resources.install_dir]
+
+    # TXN_HOME: SQLite ledger, settings and snapshots. Kept on removal unless --purge.
+    [resources.data_dir]
+    subdirs = ["backups"]
+
+    [resources.permissions]
+    main.url = "/"
+    # MCP clients cannot pass SSOwat; the endpoint has its own read-only bearer tokens.
+    mcp.url = "/api/mcp"
+    mcp.allowed = "visitors"
+    mcp.show_tile = false
+    mcp.protected = true
+    mcp.auth_header = false
+
+    [resources.ports]
+    main.default = 3000
+
+    [resources.apt]
+    # Native better-sqlite3 is compiled from source during `npm ci`.
+    packages = "build-essential, python3, sqlite3"
