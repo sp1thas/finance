@@ -15,7 +15,8 @@ Commit: the latest `main` (or the commit named in your invitation). Release: 0.9
 | Edge guard | `src/proxy.ts` (`proxy`, `guard`, `forward`) | Runs before every route. Same-origin check on unsafe methods, then setup redirect, public pages, session check. Exempts exactly `/api/mcp` (own token) and `GET`/`HEAD /api/health`. Strips a client-set `x-pennyloom-bare` header. |
 | Password hashing | `src/lib/auth/password.ts` (`hashPassword`, `verifyPassword`, `validatePassword`) | scrypt N=2^15, r=8, p=1, 16-byte salt, 32-byte key, `timingSafeEqual`. Length 12 to 256; longer input is cut at 256 before hashing. |
 | Password and secret storage | `src/lib/auth/store.ts` (`setPassword`, `sessionSecret`, `seedPasswordFromEnv`) | Hash and a random 32-byte session secret in the `settings` table. Setting a password rotates the secret (signs everyone out). `PENNYLOOM_PASSWORD` seeds the password only while none exists. |
-| Session tokens | `src/lib/auth/session.ts` (`createSessionToken`, `verifySessionToken`) | Stateless `v1.<base64url {iat,exp}>.<HMAC-SHA256>`, 7 days. |
+| Session tokens | `src/lib/auth/session.ts` (`createSessionToken`, `readSessionToken`) | `v2.<base64url {sid,iat,exp}>.<HMAC-SHA256>`, 7 days. `sid` is 32 random bytes. `v1` tokens are refused. |
+| Server-side sessions | `src/lib/auth/sessions.ts`, `src/app/api/auth/sessions/route.ts`, `src/app/api/auth/password/route.ts` | `sessions` table keyed by SHA-256(sid); the proxy accepts a token only while its row exists (one primary-key lookup). Sign-out deletes the row, `DELETE /api/auth/sessions` deletes all, a password change deletes all and starts a fresh one for the caller (sp1thas/pennyloom#116). |
 | Session cookie | `src/lib/auth/cookies.ts` (`startSession`, `endSession`) | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` when the request is HTTPS or `X-Forwarded-Proto: https`. |
 | Login | `src/app/api/auth/login/route.ts` | Throttled; the attempt is charged before the hash runs. |
 | Rate limiting | `src/lib/auth/throttle.ts` (`retryAfterSeconds`, `recordFailure`, `recordSuccess`) | One process-wide counter: 5 free attempts, then exponential delay up to 15 minutes. Deliberately not per IP (headers can be spoofed). |
@@ -58,7 +59,7 @@ From [SECURITY.md](../../SECURITY.md) and [docs/threat-model.md](../threat-model
 2. **A stranger cannot claim a fresh install** (T2). Known to be breakable by sending `Host: localhost` (sp1thas/pennyloom#115); further bypasses, or proxies that make it worse, are welcome.
 3. **A website you visit cannot change state in the app** through your browser: CSRF, DNS rebinding, clickjacking (T3).
 4. **Password guessing is throttled** and the hash is scrypt with a per-password salt (T2).
-5. **Changing the password signs everyone out.** (Signing out does not revoke a copied token: known, sp1thas/pennyloom#116.)
+5. **Signing out, "sign out everywhere" and changing the password revoke tokens on the server.** A token copied before any of them is refused afterwards (sp1thas/pennyloom#116).
 6. **An MCP token can only read**; revoked tokens fail at once; tokens are stored hashed; the audit log never holds arguments; calls are rate limited (T4).
 7. **A hostile CSV/XLSX cannot exhaust memory or CPU** beyond the stated limits, run macros, fetch anything, or read local files (T7, T10).
 8. **Bank text cannot run as a formula when the export is opened** in Excel, LibreOffice or Google Sheets (T5).
@@ -82,7 +83,7 @@ From [SECURITY.md](../../SECURITY.md) and [docs/threat-model.md](../threat-model
 
 ```
 src/proxy.ts                     edge guard (auth, CSRF, public routes)
-src/lib/auth/                    password, session, cookies, throttle, origin, redirect, store
+src/lib/auth/                    password, session, sessions, cookies, throttle, origin, redirect, store
 src/lib/exposure.ts              loopback Host check (exposure banner)
 src/lib/auth/setup-code.ts       one-time first-run setup code
 src/app/api/auth/                login, logout, setup
@@ -151,7 +152,7 @@ Starting points, not a checklist. The pre-review already tried the items marked 
 
 - **Proxy bypass:** encoded or doubled slashes, `..` segments, trailing dots, case, `%2F`, Next.js internal headers (`x-middleware-subrequest`, `x-invoke-*`, `x-nextjs-*`), RSC and server action requests (`Next-Action` header) to pages *(partly probed)*.
 - **Setup:** guessing or replaying the setup code, the code after setup or a restart, where the code can leak (logs, error responses), races between two setup requests *(Host probed and dropped from setup; #115)*.
-- **Sessions:** token forgery, algorithm confusion, base64url edge cases, replay after logout (#116), cookie tossing from a sibling `*.localhost` origin, `Secure` flag behind a TLS proxy.
+- **Sessions:** token forgery, algorithm confusion, base64url edge cases, replay after logout or "sign out everywhere" (#116, fixed), the password change route, cookie tossing from a sibling `*.localhost` origin, `Secure` flag behind a TLS proxy.
 - **Throttle:** parallel guesses *(probed, fixed)*, many sessions, resetting it via restart or `recordSuccess`, lockout of the owner (documented trade-off).
 - **CSRF and the browser:** `Origin: null` with a forged `Referer`, form posts with `text/plain`, DNS rebinding against a fresh install, framing, `window.opener`, open redirects after sign-in *(probed, fixed)*.
 - **MCP:** token scope widening, timing on hash lookup, tools whose arguments reach SQL or regexes, resource URIs, prompt arguments, batch JSON-RPC requests, oversized or chunked bodies *(partly probed)*, audit log flooding *(probed, fixed)*.

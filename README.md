@@ -339,7 +339,8 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 
 The first time you open the app it asks you to choose a password (at least 12 characters). It is stored only as a salted scrypt hash. After that every page and API route requires signing in, except `/api/mcp`, which has its own bearer token.
 
-- Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Changing the password signs everyone out.
+- Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Each session is also recorded on the server (only a hash of its id), so signing out ends it for good: a copy of the cookie stops working too.
+- **Settings → Sign-in and sessions** lists the active sessions (device, signed in, last seen), has **Sign out everywhere** (ends every session, this one included, without changing the password) and changes the password, which signs out every other browser.
 - Every state-changing request must come from the same origin, which blocks cross-site request forgery.
 - Repeated wrong passwords are slowed down (5 free attempts, then growing delays up to 15 minutes).
 - First-run setup needs a one-time **setup code** that the server prints to its log on start (the terminal running `npm start`, `docker logs pennyloom` or `journalctl`), as a line starting `Pennyloom first-run setup code:`. Only someone who can read that log can set the first password, from this machine or through a reverse proxy. The code works once; a restart before setup prints a new one. For a headless install, set `PENNYLOOM_PASSWORD` in the environment instead; it is used only when no password exists yet, and then no code is printed.

@@ -26,6 +26,32 @@ export const settings: TranslationOf<typeof source> = {
   "theme.dark": "Σκοτεινό",
   themeHint: "Η επιλογή «Σύστημα» ακολουθεί τη φωτεινή ή σκοτεινή ρύθμιση του λειτουργικού σας συστήματος.",
 
+  // Sign-in and sessions
+  securityTitle: "Σύνδεση και συνεδρίες",
+  securityDescription:
+    "Κάθε πρόγραμμα περιήγησης που συνδέεται αποκτά δική του συνεδρία, αποθηκευμένη στον διακομιστή. Η αποσύνδεση την τερματίζει και εκεί, οπότε ένα αντίγραφο του cookie παύει να λειτουργεί.",
+  sessionCount_one: "{count} συνεδρία",
+  sessionCount_other: "{count} συνεδρίες",
+  sessionsTitle: "Ενεργές συνεδρίες",
+  sessionUnknownDevice: "Άγνωστη συσκευή",
+  sessionThisBrowser: "Αυτό το πρόγραμμα περιήγησης",
+  sessionTimes: "Σύνδεση {created} · τελευταία χρήση {seen}",
+  signOutEverywhere: "Αποσύνδεση παντού",
+  signOutEverywhereHint:
+    "Τερματίζει όλες τις συνεδρίες, μαζί και αυτήν. Ο κωδικός σας δεν αλλάζει· θα συνδεθείτε ξανά εδώ.",
+  signOutEverywhereConfirm: "Να αποσυνδεθούν όλα τα προγράμματα περιήγησης, μαζί και αυτό;",
+  signOutEverywhereFailed: "Η αποσύνδεση παντού απέτυχε",
+  changePasswordTitle: "Αλλαγή κωδικού",
+  changePasswordHint: "Αποσυνδέει όλα τα άλλα προγράμματα περιήγησης. Αυτό παραμένει συνδεδεμένο.",
+  currentPassword: "Τρέχων κωδικός",
+  newPassword: "Νέος κωδικός",
+  newPasswordHint: "Τουλάχιστον {min} χαρακτήρες.",
+  confirmNewPassword: "Επιβεβαίωση νέου κωδικού",
+  passwordMismatch: "Οι κωδικοί δεν ταιριάζουν.",
+  changePassword: "Αλλαγή κωδικού",
+  passwordChanged: "Ο κωδικός άλλαξε. Όλα τα άλλα προγράμματα περιήγησης αποσυνδέθηκαν.",
+  passwordChangeFailed: "Η αλλαγή κωδικού απέτυχε",
+
   dataTitle: "Πού βρίσκονται τα δεδομένα",
   dataDescription: "Κρατήστε τα εκτός του αποθετηρίου κώδικα και εκτός κάθε φακέλου συγχρονισμού.",
   dataDirectory: "Φάκελος δεδομένων",

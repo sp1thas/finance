@@ -1,6 +1,11 @@
 import { endSession } from "@/lib/auth/cookies";
-import { json } from "@/lib/server/http";
+import { fail, json } from "@/lib/server/http";
 
-export async function POST() {
-  return endSession(json({ ok: true }));
+/** Deletes this browser's server-side session and clears its cookie (#116). */
+export async function POST(request: Request) {
+  try {
+    return endSession(json({ ok: true }), request);
+  } catch (error) {
+    return fail(error);
+  }
 }

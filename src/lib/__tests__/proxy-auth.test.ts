@@ -15,6 +15,7 @@ let setup: typeof import("@/app/api/auth/setup/route");
 let login: typeof import("@/app/api/auth/login/route");
 let logout: typeof import("@/app/api/auth/logout/route");
 let setupCode: typeof import("@/lib/auth/setup-code");
+let sessions: typeof import("@/lib/auth/sessions");
 
 const PASSWORD = "correct horse battery staple";
 
@@ -29,6 +30,7 @@ beforeAll(async () => {
   login = await import("@/app/api/auth/login/route");
   logout = await import("@/app/api/auth/logout/route");
   setupCode = await import("@/lib/auth/setup-code");
+  sessions = await import("@/lib/auth/sessions");
 });
 
 beforeEach(() => throttle.recordSuccess());
@@ -130,7 +132,7 @@ describe("before setup", () => {
 });
 
 describe("after setup", () => {
-  const validCookie = () => `${session.SESSION_COOKIE}=${session.createSessionToken(store.sessionSecret())}`;
+  const validCookie = () => `${session.SESSION_COOKIE}=${sessions.createSession("synthetic test agent")}`;
 
   it.each(API_ROUTES)("answers 401 for %s without a session", async (path) => {
     for (const method of ["GET", "POST"]) {
@@ -147,9 +149,11 @@ describe("after setup", () => {
     expect((await edge("GET", "/")).headers.get("location")).toBe("http://localhost:3000/login");
   });
 
-  it("rejects a forged or expired session cookie", async () => {
-    const expired = session.createSessionToken(store.sessionSecret(), Date.now() - 1_000_000_000, 60);
-    for (const value of ["garbage", expired, session.createSessionToken("another-secret")]) {
+  it("rejects a forged, expired or unknown session cookie", async () => {
+    const expired = sessions.createSession(null, Date.now() - 1_000_000_000);
+    const unknownSid = session.createSessionToken(store.sessionSecret(), "never-stored");
+    const otherSecret = session.createSessionToken("another-secret", "never-stored");
+    for (const value of ["garbage", expired, unknownSid, otherSecret]) {
       const response = await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${value}` });
       expect(response.status).toBe(401);
     }
@@ -214,7 +218,7 @@ describe("after setup", () => {
     const cookie = ok.headers.get("set-cookie") ?? "";
     expect(cookie.toLowerCase()).toContain("secure");
     const token = cookie.split(";")[0].slice(session.SESSION_COOKIE.length + 1);
-    expect(session.verifySessionToken(store.sessionSecret(), token)).toBe(true);
+    expect(sessions.validateSession(token)).not.toBeNull();
 
     for (let i = 0; i < 6; i += 1) await login.POST(jsonRequest("POST", "/api/auth/login", { password: "wrong password!!" }));
     const throttled = await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD }));
@@ -222,12 +226,17 @@ describe("after setup", () => {
     expect(Number(throttled.headers.get("retry-after"))).toBeGreaterThan(0);
   });
 
-  it("logs out by expiring the cookie", async () => {
-    const response = await logout.POST();
+  it("logs out by deleting the session and expiring the cookie", async () => {
+    const cookie = validCookie();
+    const response = await logout.POST(jsonRequest("POST", "/api/auth/logout", {}, { cookie }));
     expect(response.status).toBe(200);
-    const cookie = response.headers.get("set-cookie") ?? "";
-    expect(cookie).toContain(`${session.SESSION_COOKIE}=;`);
-    expect(cookie.toLowerCase()).toContain("max-age=0");
+    const header = response.headers.get("set-cookie") ?? "";
+    expect(header).toContain(`${session.SESSION_COOKIE}=;`);
+    expect(header.toLowerCase()).toContain("max-age=0");
+    expect((await edge("GET", "/api/rules", { cookie })).status).toBe(401);
+    // without a cookie, or with a forged one, it still just clears the browser's cookie
+    expect((await logout.POST(jsonRequest("POST", "/api/auth/logout", {}))).status).toBe(200);
+    expect((await logout.POST(jsonRequest("POST", "/api/auth/logout", {}, { cookie: `${session.SESSION_COOKIE}=forged` }))).status).toBe(200);
   });
 
   it("changing the password signs everyone out", async () => {

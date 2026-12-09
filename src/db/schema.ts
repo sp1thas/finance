@@ -308,3 +308,20 @@ export const mcpAudit = sqliteTable(
   },
   (t) => [index("mcp_audit_at").on(t.at)],
 );
+
+/**
+ * Signed-in browser sessions (#116). `id` is the SHA-256 (hex) of the random session id carried in
+ * the cookie, never the id itself. Signing out deletes the row; a token whose row is gone is refused.
+ */
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    createdAt: text("created_at").notNull(),
+    lastSeenAt: text("last_seen_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    /** A short browser and OS summary such as "Firefox on Linux", never the full header. */
+    userAgent: text("user_agent"),
+  },
+  (t) => [index("sessions_expires_at").on(t.expiresAt)],
+);

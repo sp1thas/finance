@@ -17,6 +17,10 @@ let throttle: typeof import("@/lib/auth/throttle");
 let setup: typeof import("@/app/api/auth/setup/route");
 let login: typeof import("@/app/api/auth/login/route");
 let setupCode: typeof import("@/lib/auth/setup-code");
+let sessions: typeof import("@/lib/auth/sessions");
+let logout: typeof import("@/app/api/auth/logout/route");
+let signOutEverywhere: typeof import("@/app/api/auth/sessions/route");
+let changePassword: typeof import("@/app/api/auth/password/route");
 
 const PASSWORD = "synthetic review password";
 
@@ -30,6 +34,10 @@ beforeAll(async () => {
   setup = await import("@/app/api/auth/setup/route");
   login = await import("@/app/api/auth/login/route");
   setupCode = await import("@/lib/auth/setup-code");
+  sessions = await import("@/lib/auth/sessions");
+  logout = await import("@/app/api/auth/logout/route");
+  signOutEverywhere = await import("@/app/api/auth/sessions/route");
+  changePassword = await import("@/app/api/auth/password/route");
 });
 
 beforeEach(() => throttle.recordSuccess());
@@ -153,14 +161,14 @@ describe("P1 auth bypass at the proxy", () => {
 describe("P2 session fixation and session lifetime", () => {
   it("never adopts a session value the client brings", async () => {
     const planted = "v1.eyJpYXQiOjEsImV4cCI6OTk5OTk5OTk5OX0.AAAA";
-    expect(session.verifySessionToken(store.sessionSecret(), planted)).toBe(false);
+    expect(sessions.validateSession(planted)).toBeNull();
     const response = await login.POST(
       jsonRequest("POST", "/api/auth/login", { password: PASSWORD }, { cookie: `${session.SESSION_COOKIE}=${planted}` }),
     );
     expect(response.status).toBe(200);
     const issued = tokenOf(response);
     expect(issued).not.toBe(planted);
-    expect(session.verifySessionToken(store.sessionSecret(), issued)).toBe(true);
+    expect(sessions.validateSession(issued)).not.toBeNull();
     // the planted value is still refused at the edge
     expect((await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${planted}` })).status).toBe(401);
   });
@@ -171,11 +179,85 @@ describe("P2 session fixation and session lifetime", () => {
     expect((await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${before}` })).status).toBe(401);
   });
 
-  it("KNOWN (#116): signing out clears the cookie but a copied token stays valid until it expires", async () => {
+  it("FIXED (#116): a token copied before sign-out is refused after it", async () => {
     const token = tokenOf(await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD })));
-    // logout only expires the browser's cookie; the token is stateless
-    const replay = await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${token}` });
-    expect(passedThrough(replay)).toBe(true);
+    const cookie = `${session.SESSION_COOKIE}=${token}`;
+    expect(passedThrough(await edge("GET", "/api/rules", { cookie }))).toBe(true);
+    expect((await logout.POST(jsonRequest("POST", "/api/auth/logout", {}, { cookie }))).status).toBe(200);
+    // the copy still carries a valid signature and expiry, but its server-side session is gone
+    expect(session.readSessionToken(store.sessionSecret(), token)).not.toBeNull();
+    expect((await edge("GET", "/api/rules", { cookie })).status).toBe(401);
+  });
+
+  it("FIXED (#116): sign out everywhere refuses every earlier token and keeps the password", async () => {
+    const tokens = await Promise.all(
+      [1, 2, 3].map(async () => tokenOf(await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD })))),
+    );
+    const caller = `${session.SESSION_COOKIE}=${tokens[0]}`;
+    expect(passedThrough(await edge("DELETE", "/api/auth/sessions", { cookie: caller, ...SAME_ORIGIN }))).toBe(true);
+    const response = await signOutEverywhere.DELETE();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toContain(`${session.SESSION_COOKIE}=;`);
+    for (const token of tokens) {
+      expect((await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${token}` })).status).toBe(401);
+    }
+    expect(sessions.listSessions(null)).toEqual([]);
+    expect((await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD }))).status).toBe(200);
+  });
+
+  it("sign out everywhere needs a session and a same-origin request", async () => {
+    expect((await edge("DELETE", "/api/auth/sessions", SAME_ORIGIN)).status).toBe(401);
+    const cookie = `${session.SESSION_COOKIE}=${sessions.createSession(null)}`;
+    expect((await edge("DELETE", "/api/auth/sessions", { cookie, origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("FIXED (#116): changing the password signs out every other session and keeps this one", async () => {
+    const other = tokenOf(await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD })));
+    const mine = tokenOf(await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD })));
+    const NEW = "synthetic changed password";
+    const wrong = await changePassword.POST(
+      jsonRequest("POST", "/api/auth/password", { currentPassword: "not the password", newPassword: NEW }),
+    );
+    expect(wrong.status).toBe(401);
+    const weak = await changePassword.POST(jsonRequest("POST", "/api/auth/password", { currentPassword: PASSWORD, newPassword: "short" }));
+    expect(weak.status).toBe(422);
+    const changed = await changePassword.POST(
+      jsonRequest("POST", "/api/auth/password", { currentPassword: PASSWORD, newPassword: NEW }, { cookie: `${session.SESSION_COOKIE}=${mine}` }),
+    );
+    expect(changed.status).toBe(200);
+    const fresh = tokenOf(changed);
+    for (const token of [other, mine]) {
+      expect((await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${token}` })).status).toBe(401);
+    }
+    expect(passedThrough(await edge("GET", "/api/rules", { cookie: `${session.SESSION_COOKIE}=${fresh}` }))).toBe(true);
+    expect(sessions.listSessions(fresh).map((row) => row.current)).toEqual([true]);
+    expect((await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD }))).status).toBe(401);
+    throttle.recordSuccess();
+    await store.setPassword(PASSWORD);
+  });
+
+  it("throttles guesses of the current password on the change route", async () => {
+    const guesses = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        changePassword.POST(
+          jsonRequest("POST", "/api/auth/password", { currentPassword: `wrong guess ${i}`, newPassword: "synthetic changed password" }),
+        ),
+      ),
+    );
+    const statuses = guesses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(5);
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(7);
+  });
+
+  it("stores only a hash of the session id", async () => {
+    const token = sessions.createSession("Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0");
+    const sid = session.readSessionToken(store.sessionSecret(), token)!.sid;
+    const { getDb } = await import("@/db");
+    const rows = getDb().$client.prepare("SELECT * FROM sessions").all() as Record<string, unknown>[];
+    const dump = JSON.stringify(rows);
+    expect(dump).not.toContain(sid);
+    expect(dump).not.toContain(token);
+    expect(rows.some((row) => row.id === sessions.hashSessionId(sid) && row.user_agent === "Firefox on Linux")).toBe(true);
   });
 });
 
@@ -208,7 +290,7 @@ describe("P3 brute-force limits", () => {
 });
 
 describe("P5 CSRF on state-changing routes", () => {
-  const cookie = () => `${session.SESSION_COOKIE}=${session.createSessionToken(store.sessionSecret())}`;
+  const cookie = () => `${session.SESSION_COOKIE}=${sessions.createSession(null)}`;
 
   it("blocks look-alike origins for every unsafe method", async () => {
     const origins = [

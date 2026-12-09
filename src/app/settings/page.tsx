@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { count, eq, sum } from "drizzle-orm";
 import { getDb } from "@/db";
 import { llmCalls, transactions } from "@/db/schema";
@@ -13,6 +14,9 @@ import { UsageCard } from "./usage-card";
 import { databasePath, dataHome } from "@/db";
 import { getT } from "@/lib/i18n/server";
 import { AppearanceCard } from "./appearance-card";
+import { SecurityCard } from "./security-card";
+import { SESSION_COOKIE } from "@/lib/auth/session";
+import { listSessions } from "@/lib/auth/sessions";
 
 export async function generateMetadata() {
   const t = await getT("settings");
@@ -55,6 +59,7 @@ export default async function SettingsPage() {
 
   const backups = backupOverview();
   const spend = usageSummary();
+  const sessions = listSessions((await cookies()).get(SESSION_COOKIE)?.value);
 
   return (
     <>
@@ -120,6 +125,8 @@ export default async function SettingsPage() {
             </p>
           </CardBody>
         </Card>
+
+        <SecurityCard sessions={sessions} />
 
         <BackupsCard snapshots={backups.snapshots} intervalHours={backups.intervalHours} keep={backups.keep} />
 
