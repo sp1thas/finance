@@ -75,7 +75,8 @@ Parsing, dedup, manual categorisation, the rule engine and export all work witho
 
 After setup, every page and API route requires signing in, except `/api/mcp`, which has its own bearer tokens ([mcp.md](mcp.md)).
 
-- Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Changing the password signs everyone out.
+- Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Each session is also recorded on the server (only a hash of its id), so signing out ends it for good: a copy of the cookie stops working too.
+- **Settings → Sign-in and sessions** lists the active sessions (device, signed in, last seen), has **Sign out everywhere** (ends every session, this one included, without changing the password) and changes the password, which signs out every other browser.
 - Every state-changing request must come from the same origin, which blocks cross-site request forgery.
 - Repeated wrong passwords are slowed down (5 free attempts, then growing delays up to 15 minutes).
 - Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then restart it and open `/setup` with the new setup code from the log.

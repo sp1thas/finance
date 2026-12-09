@@ -1,7 +1,8 @@
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { hashPassword, validatePassword, verifyPassword } from "../auth/password";
 import { isSameOrigin } from "../auth/origin";
-import { createSessionToken, verifySessionToken } from "../auth/session";
+import { createSessionToken, readSessionToken } from "../auth/session";
 import { recordFailure, recordSuccess, retryAfterSeconds } from "../auth/throttle";
 
 describe("password hashing", () => {
@@ -36,32 +37,45 @@ describe("password hashing", () => {
 describe("session tokens", () => {
   const secret = "test-secret";
   const now = 1_800_000_000_000;
+  const sid = "synthetic-session-id";
 
-  it("accepts a fresh token", () => {
-    expect(verifySessionToken(secret, createSessionToken(secret, now), now + 1000)).toBe(true);
+  it("accepts a fresh token and returns its sid", () => {
+    expect(readSessionToken(secret, createSessionToken(secret, sid, now), now + 1000)?.sid).toBe(sid);
   });
 
   it("rejects an expired token", () => {
-    const token = createSessionToken(secret, now, 60);
-    expect(verifySessionToken(secret, token, now + 59_000)).toBe(true);
-    expect(verifySessionToken(secret, token, now + 61_000)).toBe(false);
+    const token = createSessionToken(secret, sid, now, 60);
+    expect(readSessionToken(secret, token, now + 59_000)).not.toBeNull();
+    expect(readSessionToken(secret, token, now + 61_000)).toBeNull();
   });
 
   it("rejects a token signed with another secret (for example after a password change)", () => {
-    expect(verifySessionToken("other-secret", createSessionToken(secret, now), now)).toBe(false);
+    expect(readSessionToken("other-secret", createSessionToken(secret, sid, now), now)).toBeNull();
   });
 
   it("rejects a tampered payload", () => {
-    const [v, , sig] = createSessionToken(secret, now).split(".");
-    const forged = Buffer.from(JSON.stringify({ iat: 1, exp: 9_999_999_999 })).toString("base64url");
-    expect(verifySessionToken(secret, `${v}.${forged}.${sig}`, now)).toBe(false);
+    const [v, , sig] = createSessionToken(secret, sid, now).split(".");
+    const forged = Buffer.from(JSON.stringify({ sid: "other", iat: 1, exp: 9_999_999_999 })).toString("base64url");
+    expect(readSessionToken(secret, `${v}.${forged}.${sig}`, now)).toBeNull();
+  });
+
+  it("rejects a correctly signed payload without a sid", () => {
+    const body = Buffer.from(JSON.stringify({ iat: 1, exp: 9_999_999_999 })).toString("base64url");
+    const sig = createHmac("sha256", secret).update(`v2.${body}`).digest("base64url");
+    expect(readSessionToken(secret, `v2.${body}.${sig}`, now)).toBeNull();
+  });
+
+  it("no longer accepts v1 tokens, which had no sid and could not be revoked", () => {
+    const body = Buffer.from(JSON.stringify({ iat: 1, exp: 9_999_999_999 })).toString("base64url");
+    const sig = createHmac("sha256", secret).update(`v1.${body}`).digest("base64url");
+    expect(readSessionToken(secret, `v1.${body}.${sig}`, now)).toBeNull();
   });
 
   it("rejects garbage", () => {
-    for (const bad of [undefined, null, "", "x", "v1.a", "v2.a.b", "v1..", "v1.a.b.c"]) {
-      expect(verifySessionToken(secret, bad, now)).toBe(false);
+    for (const bad of [undefined, null, "", "x", "v2.a", "v1.a.b", "v2..", "v2.a.b.c"]) {
+      expect(readSessionToken(secret, bad, now)).toBeNull();
     }
-    expect(verifySessionToken("", createSessionToken("", now), now)).toBe(false);
+    expect(readSessionToken("", createSessionToken("", sid, now), now)).toBeNull();
   });
 });
 

@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SchemaTooNewError } from "@/db/backup";
 import { isSameOrigin } from "@/lib/auth/origin";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
+import { SESSION_COOKIE } from "@/lib/auth/session";
+import { validateSession } from "@/lib/auth/sessions";
 import { ensureSetupCode, hasSetupCode } from "@/lib/auth/setup-code";
-import { isConfigured, seedPasswordFromEnv, sessionSecret } from "@/lib/auth/store";
+import { isConfigured, seedPasswordFromEnv } from "@/lib/auth/store";
 
 const PUBLIC_PAGES = new Set(["/login", "/setup"]);
 const PUBLIC_API = new Set(["/api/auth/login", "/api/auth/logout", "/api/auth/setup"]);
@@ -58,7 +59,7 @@ async function guard(request: NextRequest) {
 
   if (isPublic) return withBareLayout(request);
 
-  if (verifySessionToken(sessionSecret(), request.cookies.get(SESSION_COOKIE)?.value)) {
+  if (validateSession(request.cookies.get(SESSION_COOKIE)?.value)) {
     return forward(request, BARE_PAGES.has(pathname));
   }
 

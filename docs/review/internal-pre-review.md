@@ -19,7 +19,7 @@ Before inviting outside reviewers (sp1thas/pennyloom#39, brief in [brief.md](bri
 | F6 | Unauthenticated MCP calls were unlimited and each wrote an audit row, so a flood could push real entries out of the log | Low | Fixed |
 | F7 | MCP endpoint read a chunked body whole before checking its size | Low | Fixed |
 | F8 | Restore accepted a backup containing triggers or views, which would then run inside the app | Low | Fixed |
-| F9 | Signing out does not revoke a copied session token (stateless, valid 7 days) | Low | Filed: sp1thas/pennyloom#116 |
+| F9 | Signing out does not revoke a copied session token (stateless, valid 7 days) | Low | Fixed after the review: server-side sessions (sp1thas/pennyloom#116) |
 | F10 | No framing protection headers | Low | Fixed (framing, `nosniff`, referrer); script CSP filed: sp1thas/pennyloom#117 |
 | F11 | A JSON body of `null` crashed handlers with a 500 | Info | Fixed |
 | F12 | Malformed workbook XML (DOCTYPE entities) answered 500 instead of 422 | Info | Fixed |
@@ -38,7 +38,7 @@ No high-severity finding. Everything else probed held; details below.
 
 - **Probe:** plant a forged cookie, then sign in; replay a token issued before a password change; replay a token after sign-out.
 - **Result:** fixation held: the server never adopts a client value, it always mints a new token and refuses the planted one. A password change rotates the secret and refuses older tokens. **F9:** sign-out only expires the browser cookie; a token copied earlier still works until its 7-day expiry, and there is no way to end other sessions short of changing the password.
-- **Severity:** F9 low (needs a stolen `HttpOnly`, `SameSite=Strict` cookie). Filed as sp1thas/pennyloom#116 (session ids, server-side revocation, "sign out everywhere").
+- **Severity:** F9 low (needs a stolen `HttpOnly`, `SameSite=Strict` cookie). Filed as sp1thas/pennyloom#116 (session ids, server-side revocation, "sign out everywhere"), since fixed: tokens carry a random `sid` whose hash must exist in the `sessions` table, and the probe now asserts that a copied token is refused after sign-out.
 
 ### P3 Brute-force limits
 

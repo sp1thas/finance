@@ -13,6 +13,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 | Ledger: transactions, accounts, balances, statement CSVs | Reveals income, spending, habits, family structure | `$TXN_HOME/db.sqlite` (plaintext SQLite) |
 | Household context: people, employment, pay, goals | Sensitive personal data | same database |
 | App password hash and session secret | Gate to everything else | `settings` table (scrypt hash, random secret) |
+| Session records | Which signed-in browsers are still valid | `sessions` table (SHA-256 of each session id, times, a short browser summary) |
 | OpenRouter API key | Spendable credit | `settings` table, or `OPENROUTER_API_KEY` |
 | MCP tokens | Read access to the ledger from outside the UI | `mcp_tokens` table, stored as SHA-256 hashes |
 | Exported CSV | Whole ledger in one file | wherever you save it |
@@ -56,7 +57,7 @@ One person, one machine, one browser. `npm run dev` and `npm start` bind to `127
 | # | Threat | Mitigation | Issue |
 | --- | --- | --- | --- |
 | T1 | Another device on the network reaches the app | Binds to `127.0.0.1`; warning banner when reached through another host | sp1thas/pennyloom#7 |
-| T2 | Anyone who reaches the app reads or edits the ledger | App password (scrypt), session cookie, first-run setup only with the one-time code printed to the server log (only its hash is kept in memory; wrong codes count against the login throttle), login throttle charged before the hash runs so parallel guesses count | sp1thas/pennyloom#8, #115 |
+| T2 | Anyone who reaches the app reads or edits the ledger | App password (scrypt), session cookie backed by a server-side session (sign-out, "sign out everywhere" and a password change revoke copied tokens), first-run setup only with the one-time code printed to the server log (only its hash is kept in memory; wrong codes count against the login throttle), login throttle charged before the hash runs so parallel guesses count | sp1thas/pennyloom#8, #115, #116 |
 | T3 | A website drives the app from your browser (CSRF, framing) | `SameSite=Strict` cookie plus Origin/Referer check on non-safe methods; `frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response; sign-in redirect limited to paths on this app | sp1thas/pennyloom#8, #39 |
 | T4 | MCP token leaked, shared too widely or never rotated | Hashed storage, shown once, several named tokens, revoke, last-used time, rate limit, audit log, read-only scope; calls without a valid token are limited together and logged apart, so they cannot push token entries out of the audit log | sp1thas/pennyloom#9, #39 |
 | T5 | A malicious bank description runs as a formula when you open the export | Text cells starting with `=` `+` `-` `@` tab CR LF get a leading quote | sp1thas/pennyloom#10 |
@@ -91,11 +92,11 @@ Stated plainly, because they are real:
 - **What the model provider sees.** Descriptions and amounts go to OpenRouter and whichever upstream provider serves your model; their retention and logging policies apply, not ours. Pick a model and provider you are comfortable with, turn on redaction, use a local endpoint, or categorise by hand and rules only.
 - **No script Content-Security-Policy yet.** Framing, MIME sniffing and referrers are restricted (`next.config.ts`); a nonce-based script and style policy is sp1thas/pennyloom#117.
 - **First-run setup proves log access, not presence.** Until a password is set, whoever can read the server log (the terminal, `docker logs`, `journalctl`) can claim the install with the printed setup code (sp1thas/pennyloom#115). The `Host` header is no longer consulted for setup: a client chooses it freely, and the code is the actual secret. Anyone with access to that log already controls the server. Logs shipped to a shared log service carry the code until setup is done; set `PENNYLOOM_PASSWORD` there instead.
-- **Sessions cannot be revoked one by one.** Signing out drops the browser's cookie, but a copied token stays valid until it expires (7 days); only a password change ends every session (sp1thas/pennyloom#116).
+- **A stolen session cookie works until you act.** Sessions are revocable (sp1thas/pennyloom#116): signing out, **Sign out everywhere** and a password change end them on the server. A copied cookie still works until one of those happens or it expires (7 days, no idle timeout), so sign out on shared machines.
 - **Restoring a backup from someone else** is not a sharing feature: a restored database or config JSON is trusted (config JSON may carry approved rules). Restore refuses triggers and views, which Pennyloom never creates.
 - **The regex guard is a heuristic.** It rejects what it recognises as dangerous and caps input, but it is not a proof of linear time.
 - **Single process throttling and rate limits** reset when the app restarts.
-- **Backups are not encrypted.** Snapshots in `$TXN_HOME/backups/` hold the full ledger in plaintext, and the config JSON holds your context; protect them like the database (see [backup.md](backup.md)). A snapshot is a full copy of the database, so it also holds the OpenRouter key if it was entered in Settings, the sign-in password hash and the session secret; the config JSON holds none of those.
+- **Backups are not encrypted.** Snapshots in `$TXN_HOME/backups/` hold the full ledger in plaintext, and the config JSON holds your context; protect them like the database (see [backup.md](backup.md)). A snapshot is a full copy of the database, so it also holds the OpenRouter key if it was entered in Settings, the sign-in password hash, the session secret and the session records; restoring one brings back the sessions that were live when it was taken (use **Sign out everywhere** afterwards if that matters). The config JSON holds none of those.
 
 ## Reviewing this document
 

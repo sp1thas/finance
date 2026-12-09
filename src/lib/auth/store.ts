@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { settings } from "@/db/schema";
+import { sessions, settings } from "@/db/schema";
 import { hashPassword, validatePassword } from "./password";
 
 const HASH_KEY = "authPasswordHash";
@@ -47,14 +47,16 @@ export function sessionSecret(): string {
 }
 
 /**
- * Sets the password and rotates the session secret. Returns false (and changes nothing)
- * when a password already exists and `onlyIfUnset` is true.
+ * Sets the password, rotates the session secret and deletes every server-side session, so
+ * every earlier token is refused twice over. Returns false (and changes nothing) when a
+ * password already exists and `onlyIfUnset` is true.
  */
 export async function setPassword(password: string, onlyIfUnset = false): Promise<boolean> {
   const hash = await hashPassword(password);
   if (onlyIfUnset && isConfigured()) return false; // re-check after the async hash
   write(HASH_KEY, hash);
   write(SECRET_KEY, randomBytes(32).toString("base64url"));
+  getDb().delete(sessions).run();
   return true;
 }
 

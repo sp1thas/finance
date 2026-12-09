@@ -286,6 +286,19 @@ ALTER TABLE statements ADD COLUMN closing_balance_cents INTEGER;
 ALTER TABLE statements ADD COLUMN balance_source TEXT;
 `,
   },
+  {
+    version: 9,
+    sql: `
+CREATE TABLE sessions (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  user_agent TEXT
+);
+CREATE INDEX sessions_expires_at ON sessions (expires_at);
+`,
+  },
 ];
 
 /** The schema version this build of the code expects (`PRAGMA user_version`). */

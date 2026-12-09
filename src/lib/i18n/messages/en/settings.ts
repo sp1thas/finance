@@ -24,6 +24,32 @@ export const settings = {
   "theme.dark": "Dark",
   themeHint: "System follows your operating system's light or dark setting.",
 
+  // Sign-in and sessions
+  securityTitle: "Sign-in and sessions",
+  securityDescription:
+    "Every browser that signs in gets its own session, stored on the server. Signing out ends it there too, so a copied cookie stops working.",
+  sessionCount_one: "{count} session",
+  sessionCount_other: "{count} sessions",
+  sessionsTitle: "Active sessions",
+  sessionUnknownDevice: "Unknown device",
+  sessionThisBrowser: "This browser",
+  sessionTimes: "Signed in {created} · last seen {seen}",
+  signOutEverywhere: "Sign out everywhere",
+  signOutEverywhereHint:
+    "Ends every session, this one included. Your password stays the same; you sign in again here.",
+  signOutEverywhereConfirm: "Sign out every browser, including this one?",
+  signOutEverywhereFailed: "Could not sign out everywhere",
+  changePasswordTitle: "Change password",
+  changePasswordHint: "Signs out every other browser. This one stays signed in.",
+  currentPassword: "Current password",
+  newPassword: "New password",
+  newPasswordHint: "At least {min} characters.",
+  confirmNewPassword: "Confirm new password",
+  passwordMismatch: "Passwords do not match.",
+  changePassword: "Change password",
+  passwordChanged: "Password changed. Every other browser has been signed out.",
+  passwordChangeFailed: "Could not change the password",
+
   // Data location
   dataTitle: "Where the data lives",
   dataDescription: "Keep this outside the repo and outside any sync folder.",
