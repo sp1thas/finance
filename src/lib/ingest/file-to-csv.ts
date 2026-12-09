@@ -112,7 +112,12 @@ export async function fileToCsv(buffer: Buffer, filename: string, options: Inges
     inspectXlsxArchive(buffer);
     const workbook = new ExcelJS.Workbook();
     // exceljs types Buffer without @types/node's generics; the value is the same.
-    await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    try {
+      await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+    } catch {
+      // Malformed XML, DOCTYPE entities and the like: the owner gets a 422, not a server error.
+      throw new PublicError("That workbook could not be read. Save it again as .xlsx or CSV and retry.", 422);
+    }
     if (workbook.worksheets.length > XLSX_LIMITS.maxSheets) {
       throw new PublicError(`That workbook has more than ${XLSX_LIMITS.maxSheets} sheets`, 422);
     }

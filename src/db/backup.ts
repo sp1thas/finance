@@ -159,6 +159,15 @@ export function inspectBackup(file: string): { userVersion: number } {
       throw new PublicError(`Not a Pennyloom database: ${file}`);
     }
     if (userVersion > SCHEMA_VERSION) throw new SchemaTooNewError(userVersion);
+    // Pennyloom never creates triggers or views. One in a backup from somewhere else would run
+    // inside the app on later writes (for example rewriting amounts or approving rules).
+    const foreign = source
+      .prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view') ORDER BY type, name")
+      .all() as { type: string; name: string }[];
+    if (foreign.length > 0) {
+      const list = foreign.map((item) => `${item.type} ${item.name}`).join(", ");
+      throw new PublicError(`The backup contains objects Pennyloom never creates (${list}); refusing to restore it.`);
+    }
     return { userVersion };
   } finally {
     source.close();
