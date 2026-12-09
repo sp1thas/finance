@@ -1,7 +1,7 @@
 name: Release
 
-# The whole release, from a signed `v*` tag pushed by the owner (see RELEASING.md):
-#   verify   the tag is a signed annotated tag GitHub can verify, and equals package.json's version
+# The whole release, from a `v*` tag pushed by the owner or created on the Releases page (see RELEASING.md):
+#   verify   the tag equals package.json's version (its signature is reported, not required)
 #   test     npm ci, typecheck, coverage-gated tests, build, npm audit (fails on high/critical)
 #   build    each architecture on a native runner, smoke-tested read-only (no push)
 #   publish  the multi-arch image to GHCR, signed with cosign (keyless) and with build provenance
@@ -34,20 +34,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require a signed, annotated tag
+      - name: Report the tag signature
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
+          # Tags may be created from the GitHub Releases page (lightweight, unsigned), so the
+          # signature is reported, not required. The image itself is still signed with cosign.
           ref=$(gh api "repos/$REPO/git/ref/tags/$TAG")
-          type=$(jq -r '.object.type' <<<"$ref")
-          if [ "$type" != "tag" ]; then
-            echo "::error::$TAG is a lightweight tag; create a signed annotated tag (git tag -s)"; exit 1
-          fi
-          verification=$(gh api "$(jq -r '.object.url' <<<"$ref")" --jq '.verification')
-          if [ "$(jq -r '.verified' <<<"$verification")" != "true" ]; then
-            echo "::error::$TAG is not signed with a key GitHub can verify (reason: $(jq -r '.reason' <<<"$verification"))"; exit 1
+          if [ "$(jq -r '.object.type' <<<"$ref")" = "tag" ]; then
+            verified=$(gh api "$(jq -r '.object.url' <<<"$ref")" --jq '.verification.verified')
+            echo "Annotated tag; GitHub-verified signature: $verified" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Lightweight tag (no signature), e.g. created from the Releases page" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Tag matches package.json
         id: version
@@ -247,6 +247,12 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
-          flags=(--verify-tag --title "Pennyloom $VERSION" --notes-file notes.md)
+          flags=(--title "Pennyloom $VERSION" --notes-file notes.md)
           if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease --latest=false); fi
-          gh release create "$TAG" "${flags[@]}" "pennyloom-$VERSION.cdx.json"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Created from the Releases page: fill in the notes and attach the SBOM.
+            gh release edit "$TAG" "${flags[@]}"
+            gh release upload "$TAG" "pennyloom-$VERSION.cdx.json" --clobber
+          else
+            gh release create "$TAG" --verify-tag "${flags[@]}" "pennyloom-$VERSION.cdx.json"
+          fi
