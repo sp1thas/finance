@@ -14,6 +14,7 @@ let throttle: typeof import("@/lib/auth/throttle");
 let setup: typeof import("@/app/api/auth/setup/route");
 let login: typeof import("@/app/api/auth/login/route");
 let logout: typeof import("@/app/api/auth/logout/route");
+let setupCode: typeof import("@/lib/auth/setup-code");
 
 const PASSWORD = "correct horse battery staple";
 
@@ -27,6 +28,7 @@ beforeAll(async () => {
   setup = await import("@/app/api/auth/setup/route");
   login = await import("@/app/api/auth/login/route");
   logout = await import("@/app/api/auth/logout/route");
+  setupCode = await import("@/lib/auth/setup-code");
 });
 
 beforeEach(() => throttle.recordSuccess());
@@ -84,10 +86,14 @@ describe("before setup", () => {
     expect(passedThrough(await edge("POST", "/api/auth/setup", SAME_ORIGIN))).toBe(true);
   });
 
-  it("only allows first-run setup from loopback, with a valid password", async () => {
-    const remote = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }, { host: "ledger.example.com" }));
-    expect(remote.status).toBe(403);
-    const weak = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: "short" }));
+  it("only allows first-run setup with the printed code and a valid password", async () => {
+    const code = setupCode.issueSetupCode(() => {});
+    const missing = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }));
+    expect(missing.status).toBe(403);
+    expect((await readBody(missing)).error).toMatch(/setup code/);
+    const wrong = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code: "0000-0000" }));
+    expect(wrong.status).toBe(403);
+    const weak = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: "short", code }));
     expect(weak.status).toBe(422);
     const notJson = await setup.POST(jsonRequest("POST", "/api/auth/setup", "{nope"));
     expect(notJson.status).toBe(422);
@@ -96,16 +102,30 @@ describe("before setup", () => {
     expect(store.isConfigured()).toBe(false);
   });
 
-  it("sets the password once and starts a session", async () => {
-    const created = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }));
+  it("sets the password once, through a proxy's Host too, starts a session and forgets the code", async () => {
+    const code = setupCode.issueSetupCode(() => {});
+    const created = await setup.POST(
+      jsonRequest(
+        "POST",
+        "/api/auth/setup",
+        { password: PASSWORD, code: code.toLowerCase().replace(/-/g, " ") },
+        { host: "ledger.example.com", origin: "https://ledger.example.com", "x-forwarded-proto": "https" },
+      ),
+    );
     expect(created.status).toBe(200);
+    expect(setupCode.hasSetupCode()).toBe(false);
     const cookie = created.headers.get("set-cookie") ?? "";
     expect(cookie).toContain(`${session.SESSION_COOKIE}=`);
     expect(cookie.toLowerCase()).toContain("httponly");
     expect(cookie.toLowerCase()).toContain("samesite=strict");
-    expect(cookie.toLowerCase()).not.toContain("secure");
-    const again = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }));
+    expect(cookie.toLowerCase()).toContain("secure");
+    const again = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code }));
     expect(again.status).toBe(409);
+  });
+
+  it("marks the cookie Secure only over HTTPS", async () => {
+    const response = await login.POST(jsonRequest("POST", "/api/auth/login", { password: PASSWORD }));
+    expect((response.headers.get("set-cookie") ?? "").toLowerCase()).not.toContain("secure");
   });
 });
 

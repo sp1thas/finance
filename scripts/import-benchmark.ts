@@ -3,27 +3,36 @@
  * every synthetic fixture in `fixtures/statements/`, then one larger generated statement, each
  * through the same HTTP path the UI uses (upload -> heuristic spec -> import).
  *
- *   npx tsx scripts/import-benchmark.ts [--url http://127.0.0.1:3000] [--rows 5000] [--label native]
+ *   npx tsx scripts/import-benchmark.ts --setup-code XXXX-... [--url http://127.0.0.1:3000] [--rows 5000] [--label native]
  *
- * Needs a fresh server (no password set yet): it completes first-run setup with a random password.
+ * Needs a fresh server (no password set yet): it completes first-run setup with a random password
+ * and the one-time setup code the server printed to its log (`--setup-code`, or
+ * `PENNYLOOM_SETUP_CODE`; `scripts/setup-code-from-log.sh` reads it from a log).
  * All data is synthetic. Writes a Markdown table to stdout and to $GITHUB_STEP_SUMMARY when set.
  */
 import { appendFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { BANK_FIXTURES, readBankFixture, type BankFixtureAccount } from "../src/lib/fixtures/statements";
 
-type Options = { url: string; rows: number; label: string };
+type Options = { url: string; rows: number; label: string; setupCode: string };
 
 function parseArgs(argv: string[]): Options {
-  const options: Options = { url: "http://127.0.0.1:3000", rows: 5000, label: process.arch };
+  const options: Options = {
+    url: "http://127.0.0.1:3000",
+    rows: 5000,
+    label: process.arch,
+    setupCode: process.env.PENNYLOOM_SETUP_CODE ?? "",
+  };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value] = [argv[i], argv[i + 1]];
     if (flag === "--url") options.url = value.replace(/\/$/, "");
     else if (flag === "--rows") options.rows = Number(value);
     else if (flag === "--label") options.label = value;
+    else if (flag === "--setup-code") options.setupCode = value;
     else throw new Error(`Unknown argument ${flag}`);
   }
   if (!Number.isInteger(options.rows) || options.rows < 1) throw new Error("--rows must be a positive integer");
+  if (!options.setupCode) throw new Error("--setup-code is required: copy it from the server log");
   return options;
 }
 
@@ -124,7 +133,10 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const client = new Client(options.url);
   await waitForHealth(options.url);
-  await client.json("/api/auth/setup", { password: `bench-${randomBytes(12).toString("hex")}` });
+  await client.json("/api/auth/setup", {
+    password: `bench-${randomBytes(12).toString("hex")}`,
+    code: options.setupCode,
+  });
 
   const accountIds = new Map<string, string>();
   async function account(details: BankFixtureAccount): Promise<string> {

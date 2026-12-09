@@ -15,7 +15,7 @@
   <Support>https://github.com/sp1thas/pennyloom/issues</Support>
   <Project>https://github.com/sp1thas/pennyloom</Project>
   <Overview>Pennyloom is a local-first bank statement categoriser: upload CSV or XLSX statements from any bank, review AI-suggested categories (COICOP 2018) and approved rules, and export one categorised CSV. The model is optional and pluggable (OpenRouter or any OpenAI-compatible endpoint such as Ollama); your ledger stays in a SQLite database in appdata.[br][br]
-[b]Before the first start:[/b] set Sign-in password (at least 12 characters). Browser setup is only accepted from the server itself, so on Unraid the password must come from this field. The container runs as uid 1000: create the appdata folder and give it to that user first, for example [code]mkdir -p /mnt/user/appdata/pennyloom &amp;&amp; chown 1000:1000 /mnt/user/appdata/pennyloom[/code].[br][br]
+[b]Before the first start:[/b] set Sign-in password (at least 12 characters). Without it, browser setup asks for a one-time code printed in the container log; this field skips that. The container runs as uid 1000: create the appdata folder and give it to that user first, for example [code]mkdir -p /mnt/user/appdata/pennyloom &amp;&amp; chown 1000:1000 /mnt/user/appdata/pennyloom[/code].[br][br]
 The web UI is plain HTTP. To reach it from outside your LAN, put an HTTPS reverse proxy (for example SWAG or Nginx Proxy Manager) in front instead of forwarding the port.</Overview>
   <Category>Tools: Productivity:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>

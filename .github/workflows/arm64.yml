@@ -74,7 +74,8 @@ jobs:
           mkdir -p "$TXN_HOME"
           npm start > "$RUNNER_TEMP/server.log" 2>&1 &
           server=$!
-          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3000 --label "native arm64, npm start"
+          code=$(scripts/setup-code-from-log.sh cat "$RUNNER_TEMP/server.log")
+          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3000 --setup-code "$code" --label "native arm64, npm start"
           rss=$(ps -eo rss=,args= | grep -E '[n]ext' | awk '{ total += $1 } END { print int(total / 1024) }')
           echo "- server RSS after the imports (all next processes): ${rss} MiB" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
@@ -96,7 +97,8 @@ jobs:
             --tmpfs /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700 \
             --cap-drop ALL --security-opt no-new-privileges:true \
             -v pennyloom-bench:/data -p 127.0.0.1:3001:3000 pennyloom:arm64
-          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3001 --label "docker arm64 image"
+          code=$(scripts/setup-code-from-log.sh docker logs pennyloom-bench)
+          npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3001 --setup-code "$code" --label "docker arm64 image"
           echo "- container memory after the imports: $(docker stats --no-stream --format '{{.MemUsage}}' pennyloom-bench)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Server logs on failure
         if: failure()

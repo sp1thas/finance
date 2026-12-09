@@ -15,7 +15,7 @@ Pennyloom ships as one image, `ghcr.io/sp1thas/pennyloom`. Home-server platforms
 
 - **Pinned image.** Every listing uses `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1`, never `latest`. Release tags publish `linux/amd64` and `linux/arm64`. For a new release, update `RELEASE` in the test and the version in every file in `deploy/`; the test fails until they agree.
 - **Data.** Everything lives in `/data` (`TXN_HOME`): the SQLite ledger, settings and the automatic snapshots in `/data/backups`. Each platform mounts it as persistent storage. The image runs as uid 1000.
-- **Sign-in is always on.** The first-run setup page only accepts requests whose `Host` is loopback. Behind a platform proxy, the `Host` is the platform's domain, so the browser setup is refused. The check only sees the `Host` header, which a client that reaches the port directly can set itself (sp1thas/pennyloom#115), so it is not enough on its own. Every listing therefore sets the first password with `PENNYLOOM_PASSWORD`:
+- **Sign-in is always on.** A fresh install without a password prints a one-time setup code to the container log, and the browser setup page refuses to set the first password without it, so a stranger who reaches the app first cannot claim it. On a platform, digging the code out of the log is awkward and the app is reachable before you get there, so every listing sets the first password with `PENNYLOOM_PASSWORD` instead (and then no code is printed):
   - Unraid: a required, masked field.
   - Umbrel: the per-install `APP_PASSWORD`, which Umbrel shows to the user.
   - YunoHost: an install question.
@@ -132,7 +132,7 @@ PikaPods packages and hosts apps themselves; there is no file to submit. Their s
 > - Port: 3000 (HTTP)
 > - Persistent volume: `/data` (SQLite database, settings, automatic snapshots). Runs as uid 1000 and works on a read-only root filesystem with tmpfs on `/tmp` and `/app/.next/cache`.
 > - Health check: `GET /api/health` returns `{"ok":true}`, no auth
-> - Required setting: `PENNYLOOM_PASSWORD` (sign-in password, at least 12 characters; the browser setup page only accepts loopback, so behind your proxy the first password must come from this variable)
+> - Required setting: `PENNYLOOM_PASSWORD` (sign-in password, at least 12 characters; without it, browser setup needs the one-time code from the container log, which is awkward behind a platform proxy)
 > - Optional settings: `OPENROUTER_API_KEY`, or `LLM_BASE_URL` and `LLM_API_KEY` for any OpenAI-compatible endpoint; `PENNYLOOM_BACKUP_INTERVAL_HOURS`, `PENNYLOOM_BACKUP_KEEP`
 > - Resources: about 300 MB RAM at rest; 1 CPU is enough. No database server.
 > - Behind HTTPS it uses `X-Forwarded-Proto` for secure cookies.

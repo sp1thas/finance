@@ -29,7 +29,7 @@ These are re-checked for every release. An exceljs release that drops `archiver`
 
 ## Scope and known limitations
 
-Pennyloom is a local-first, single-user app. It binds to loopback by default and protects the UI and API with a single app password and a signed session cookie. Do not expose it to a network you do not control without HTTPS. Remaining hardening is tracked as open issues. Reports are welcome, in particular:
+Pennyloom is a local-first, single-user app. It binds to loopback by default and protects the UI and API with a single app password and a signed session cookie. A fresh install's first password can only be set with a one-time setup code printed to the server log (or from `PENNYLOOM_PASSWORD`). Do not expose it to a network you do not control without HTTPS. Remaining hardening is tracked as open issues. Reports are welcome, in particular:
 
 - authentication or authorisation bypass, session or CSRF weaknesses, and the MCP endpoint at `/api/mcp` (hashed named tokens, read-only scope, revocation, rate limit and audit log)
 - unsafe handling of uploaded CSV/XLSX files (resource exhaustion, parser bugs)

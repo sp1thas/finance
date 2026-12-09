@@ -59,7 +59,13 @@ Every setting has a default; these environment variables are optional:
 
 ## First run
 
-The first visit asks you to choose a password (at least 12 characters), stored only as a salted scrypt hash. First-run setup is only accepted from the machine running the server. From a clean database the Overview shows a **Getting started** checklist: create an account, set an API key or a local model endpoint, import your first statement.
+The first visit asks for the one-time **setup code** and a password (at least 12 characters), stored only as a salted scrypt hash. The server prints the code to its log when it starts without a password, in a line like:
+
+```
+Pennyloom first-run setup code: 7K2Q-…
+```
+
+Find it in the terminal running `npm start`, with `docker logs pennyloom` (or `docker compose logs pennyloom`), or with `journalctl -u <service>`. Only someone who can read the server's log can set the first password, so it works from this machine and through a reverse proxy alike. The code works once; restarting before setup prints a new one. With `PENNYLOOM_PASSWORD` set, the password comes from the environment and no code is printed. From a clean database the Overview shows a **Getting started** checklist: create an account, set an API key or a local model endpoint, import your first statement.
 
 **Load demo data** imports the synthetic statements bundled with the app through the same code as a real upload. It needs no API key and makes no network call, and **Remove demo data** takes it all out again.
 
@@ -72,7 +78,7 @@ After setup, every page and API route requires signing in, except `/api/mcp`, wh
 - Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Changing the password signs everyone out.
 - Every state-changing request must come from the same origin, which blocks cross-site request forgery.
 - Repeated wrong passwords are slowed down (5 free attempts, then growing delays up to 15 minutes).
-- Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then open `/setup` again.
+- Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then restart it and open `/setup` with the new setup code from the log.
 
 ## Network exposure
 

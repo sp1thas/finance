@@ -63,7 +63,7 @@ Migration 8 only adds three nullable columns to `statements` (opening balance, c
 
 Security defaults are unchanged from v0.4.0, and the upgrade keeps your existing settings:
 
-- **Sign-in** stays required for every page and API route (scrypt password hash, `HttpOnly`/`SameSite=Strict` session cookie, same-origin checks). Your password and sessions carry over. A database from a build before sign-in existed asks for a password on the first visit, or takes `PENNYLOOM_PASSWORD`.
+- **Sign-in** stays required for every page and API route (scrypt password hash, `HttpOnly`/`SameSite=Strict` session cookie, same-origin checks). Your password and sessions carry over. A database from a build before sign-in existed asks for a password on the first visit, together with the one-time setup code the server prints to its log, or takes `PENNYLOOM_PASSWORD`.
 - **Loopback bind** stays the default: `npm start` listens on `127.0.0.1`, and compose publishes on `127.0.0.1:3000`.
 - **MCP tokens** stay hashed, named and read-only; existing tokens keep working.
 - **Model calls** keep the cost confirm dialog; redaction stays off unless you turned it on; the monthly spend cap stays as you set it.

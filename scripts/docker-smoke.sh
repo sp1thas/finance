@@ -3,7 +3,8 @@
 #   scripts/docker-smoke.sh pennyloom:local
 # Starts the container with the hardening from docker-compose.yml (read-only root, tmpfs, no
 # capabilities, no-new-privileges), then checks: healthy, non-root, the health endpoint says
-# only {"ok":true}, first-run setup works, and the data survives a container replacement.
+# only {"ok":true}, first-run setup works with the setup code printed to the log (and not
+# without it), and the data survives a container replacement.
 set -euo pipefail
 
 IMAGE="${1:?usage: docker-smoke.sh <image>}"
@@ -66,9 +67,16 @@ echo "health: $body"
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")"
 [ "$code" = "307" ] || fail "expected a redirect to /setup before setup, got $code"
 
+# A fresh install prints its one-time setup code to the log (#115); setup without it is refused.
+setup_code="$("$(dirname "$0")/setup-code-from-log.sh" docker logs "$NAME")" || fail "no first-run setup code in the container log"
+echo "setup code printed to the log"
+
 password="smoke-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+code="$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: $BASE" -H 'content-type: application/json' \
+  -d "{\"password\":\"$password\"}" "$BASE/api/auth/setup")"
+[ "$code" = "403" ] || fail "setup without the setup code answered $code, expected 403"
 curl -fsS -c "$JAR" -H "Origin: $BASE" -H 'content-type: application/json' \
-  -d "{\"password\":\"$password\"}" "$BASE/api/auth/setup" >/dev/null || fail "first-run setup failed"
+  -d "{\"password\":\"$password\",\"code\":\"$setup_code\"}" "$BASE/api/auth/setup" >/dev/null || fail "first-run setup failed"
 curl -fsS -b "$JAR" -H "Origin: $BASE" -H 'content-type: application/json' \
   -d '{"org":"Demo Bank","person":"Alex","type":"checking"}' "$BASE/api/accounts" >/dev/null || fail "creating an account failed"
 echo "setup done, account created"
@@ -77,6 +85,7 @@ echo "setup done, account created"
 docker rm -f "$NAME" >/dev/null
 start
 wait_healthy
+docker logs "$NAME" 2>&1 | grep -q "first-run setup code" && fail "a configured install printed a setup code"
 location="$(curl -s -o /dev/null -w '%{redirect_url}' "$BASE/setup")"
 case "$location" in */login*) ;; *) fail "setup state was lost after restart (redirect: $location)" ;; esac
 created="$(curl -fsS -b "$JAR" -H "Origin: $BASE" -H 'content-type: application/json' \
