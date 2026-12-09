@@ -23,7 +23,41 @@ One JSON file per parser, at most 64 KB:
 
 Files that are not JSON, are too large, have the wrong `format` or `version`, or fail validation are rejected with a message and nothing is stored.
 
-Name contributed files `<bank>-<export>.json` in lower case with dashes, for example `example-bank-csv.json`.
+Name contributed files `<bank>-<export>.json` in lower case with dashes, for example `example-bank-csv.json`. To contribute one, follow [Adding a bank parser](../CONTRIBUTING.md#adding-a-bank-parser): each file here comes with a synthetic sample statement in `fixtures/parsers/` and an entry in `src/lib/__tests__/community-parsers.test.ts`.
+
+## Spec reference
+
+The spec is validated by `parserSpecSchema` in `src/lib/parser/spec.ts`, which is the source of truth. Row numbers count from 0, on the file after it is decoded (and, for XLSX, flattened to CSV).
+
+| field | default | meaning |
+| --- | --- | --- |
+| `delimiter` | required | field separator: `","`, `";"`, `"\t"` or `"\|"` |
+| `quoteChar` | `"\""` | quote character around fields that contain the delimiter |
+| `headerRow` | `0` | row of the header; raise it when the bank prints account details above the header |
+| `dataStartRow` | `1` | first data row, usually `headerRow + 1` |
+| `stopOnEmptyRow` | `true` | stop at the first blank row (use when a summary follows the transactions); `false` skips blank rows instead |
+| `columns.date` | required | header of the booking or transaction date |
+| `columns.valueDate` | none | header of the value date, if any |
+| `columns.description` | see below | header of the narration; stored verbatim |
+| `columns.counterparty` | none | header of the payee or payer name; used as the description when there is no description column |
+| `columns.amount` | see below | header of a single signed amount column |
+| `columns.debit`, `columns.credit` | see below | headers of separate money-out and money-in columns, used when there is no `amount` (or it is empty on a row) |
+| `columns.fee` | none | header of a fee column, used with `feeHandling` |
+| `columns.balance` | none | header of the running balance |
+| `columns.status` | none | header of a status column, used with `statusFilter` |
+| `columns.currency` | none | header of a per-row currency code |
+| `columns.reference` | none | header of a bank reference |
+| `dateFormat` | required | one of `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `MM/DD/YYYY`, `DD/MM/YY`, `YYYY/MM/DD` |
+| `decimalFormat` | `"dot"` | `"dot"` for `12.34`, `"comma"` for `12,34` |
+| `thousandsSeparator` | `"none"` | `"none"`, `"dot"` (`1.234,56`), `"comma"` (`1,234.56`) or `"space"` (`1 234,56`) |
+| `signConvention` | `"as-is"` | `"invert"` when the bank prints money out as positive and money in as negative |
+| `debitIsNegative` | `true` | make values in the debit column negative even when printed without a minus sign |
+| `statusFilter` | none | `{ "keep": ["Completed"] }` keeps only rows whose status equals one of these values (case-insensitive), for exports that include pending or declined rows |
+| `feeHandling` | `"ignore"` | `"subtract"` takes the fee column off the amount |
+| `descriptionTemplate` | none | build the description from several columns, for example `"{Payee} {Reference}"` |
+| `currency` | none (EUR) | currency of the account when there is no currency column, for example `"GBP"` |
+
+A spec needs a description source (`columns.description`, `columns.counterparty` or `descriptionTemplate`) and an amount source (`columns.amount`, or `columns.debit` and/or `columns.credit`). A row whose date does not match `dateFormat` or whose amount cannot be read is skipped and reported; a parser that skips more than a fifth of the rows for bad dates is rejected.
 
 ## Privacy checklist
 
