@@ -1,0 +1,74 @@
+name: New bank parser
+description: Ask for (or offer) a parser for a bank's statement export
+title: "Parser: <bank>, <export type>"
+labels: [parser]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never attach, paste or link a real statement, not even a redacted one.** We only need the structure of the export: the header row and a few lines you make up yourself. Invent every date, name, merchant, reference and amount, and write IBANs or card numbers as zeros.
+
+        Contributors write the parser from this issue by following [Adding a bank parser](https://github.com/sp1thas/pennyloom/blob/main/CONTRIBUTING.md#adding-a-bank-parser).
+  - type: input
+    id: bank
+    attributes:
+      label: Bank and country
+      placeholder: Example Bank, Germany
+    validations:
+      required: true
+  - type: input
+    id: export
+    attributes:
+      label: Export type and where to find it
+      description: The menu path in online banking or the app, and the format chosen there.
+      placeholder: "Web banking → Account → Transactions → Export → CSV"
+    validations:
+      required: true
+  - type: dropdown
+    id: file-type
+    attributes:
+      label: File type
+      options:
+        - CSV
+        - XLSX
+        - Other (explain below)
+    validations:
+      required: true
+  - type: textarea
+    id: header
+    attributes:
+      label: Header row
+      description: Copy the header row exactly as the bank prints it (column names only, in the original language). If there are rows above it, such as account details, describe them in words; do not copy their values.
+      render: text
+      placeholder: Date;Description;Amount;Balance
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Synthetic sample lines
+      description: Three to ten lines in exactly the bank's format, but with made-up values. Include a payment out, a payment in, and anything unusual (refund, fee, pending row, thousands separator, quoted text, footer).
+      render: text
+      placeholder: |
+        02.01.2026;CORNER GROCER;-23,40;476,60
+        05.01.2026;ACME PAYROLL;1.500,00;1.976,60
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: Format details
+      description: Anything you know about delimiter, encoding (UTF-8, Latin-1, ...), date format, decimal and thousands separators, how money out is shown, and rows to skip.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: Every value above is invented. Nothing comes from a real statement, and there are no real names, IBANs, account or card numbers.
+          required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to write this parser myself.

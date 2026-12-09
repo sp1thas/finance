@@ -56,7 +56,8 @@ Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSW
   docker compose start pennyloom
   ```
 
-- **Upgrading.** `docker compose pull && docker compose up -d`. Migrations run on start, after a pre-migration snapshot.
+- **Upgrading.** Set the release in the compose file's `image:` line (images are tagged by version, such as `0.9.0-beta.1`; pre-releases get no `latest`), then `docker compose pull && docker compose up -d`. Migrations run on start, after a pre-migration snapshot. See [docs/upgrading.md](docs/upgrading.md).
+- **Verify the image.** Release images are signed with cosign (keyless) and carry build provenance; the command is in [RELEASING.md](RELEASING.md#verifying-a-release).
 - Run the same checks CI runs against any image with `scripts/docker-smoke.sh <image>` (read-only start, non-root, health, setup, persistence across a container replacement).
 - **Home-server platforms.** An Unraid template, an Umbrel app package and a YunoHost manifest draft are in `deploy/`, all pinned to a release tag. Behind a platform proxy the first password comes from `PENNYLOOM_PASSWORD`, since browser setup only accepts loopback. See [docs/distribution.md](docs/distribution.md).
 
@@ -262,4 +263,4 @@ Released under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). What the app protects, from whom and what remains risky is in the [threat model](docs/threat-model.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). What the app protects, from whom and what remains risky is in the [threat model](docs/threat-model.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md); upgrading between releases is in [docs/upgrading.md](docs/upgrading.md) and the release process in [RELEASING.md](RELEASING.md).

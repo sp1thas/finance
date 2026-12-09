@@ -12,6 +12,15 @@ All notable changes to this project are documented here. The format follows [Kee
   - The request text for PikaPods.
   - Submission steps, paste-ready descriptions, a screenshot list and a placeholder icon (`deploy/assets/`) for the maintainer.
   - `src/lib/__tests__/distribution.test.ts` checks that the files parse and match the `Dockerfile` and `docker-compose.yml`: image and release, port, volume, hardening, and only environment variables the app reads. New dev dependencies for the test: `yaml`, `smol-toml` and `fast-xml-parser`.
+
+## [0.9.0-beta.1] - 2026-12-08
+
+First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened upload and rule parsing), installs with one command (`docker compose up -d`, a signed multi-arch image on GHCR), backs itself up and restores, and ships with demo data, a threat model, reports, balance reconciliation, a Greek 30% e-spending tracker and a Greek and English UI. Upgrading from v0.4.0: back up, update, start; migrations run automatically after a pre-migration snapshot ([docs/upgrading.md](docs/upgrading.md)).
+
+### Added
+- Release pipeline (`.github/workflows/release.yml`, [RELEASING.md](RELEASING.md)): a signed `v*` tag whose version equals `package.json` runs the tests with the coverage gate and `npm audit --audit-level=high`, builds and smoke-tests both architectures, pushes the multi-arch image to GHCR, signs it with cosign (keyless, Sigstore) with a build provenance attestation, and publishes a GitHub Release with this changelog section as notes and a CycloneDX SBOM of the production dependencies attached. Pre-release versions are marked as such and get no `latest` image tag. The Docker workflow now only builds and smoke-tests.
+- Upgrade guide from v0.4.0 ([docs/upgrading.md](docs/upgrading.md)) and a test that builds a database with the frozen v0.4.0 migration set and synthetic rows, opens it with the current code and checks the pre-migration snapshot, the schema version and that every row survives.
+- Contributor guide and a starter backlog. [CONTRIBUTING.md](CONTRIBUTING.md) now covers setup on Node 24, the checks and coverage gate, migration rules (append only, hash-pinned in `migrate.test.ts`), the en+el rule for UI strings, pull request and commit style, and a step-by-step guide to adding a bank parser. Community parsers ship with a synthetic sample in `fixtures/parsers/` and an entry in `src/lib/__tests__/community-parsers.test.ts`, which checks every file in `parsers/` validates, reads its sample with no undeclared skipped rows, and gets the expected count and first transaction. `parsers/README.md` gains a reference of every spec field. A **New bank parser** issue form asks for the header row and invented sample lines only, never a real statement, and starter issues are labelled `good first issue`.
 - Greek and English UI, and a light theme.
   - A small in-repo i18n layer (`src/lib/i18n/`): typed, flat dictionaries per screen in `messages/en` and `messages/el`, `{name}` placeholders, plurals via `Intl.PluralRules`, and English as the fallback for a missing Greek key. Server components use `getT`/`getFormat`, client components `useT`/`useFormat`. Only the locale code crosses to the client, so there is no new dependency.
   - Every screen is converted: navigation, Overview, Analytics, Reports and the print view, Import, Accounts, Review, Transactions, Transfers, Rules, Parsers, Categories, Context, E-spending, Export, Settings, login and setup. The e-spending copy (`src/lib/tax/copy.ts`) moved into the dictionaries, with Greek tax terms in ΑΑΔΕ / ΚΦΕ wording. Category paths, bank text, export columns, API errors and model prompts stay English.
@@ -54,7 +63,6 @@ All notable changes to this project are documented here. The format follows [Kee
 - SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and this changelog.
 - GitHub Actions: CI (typecheck, test, build, production `npm audit`) and CodeQL, with actions pinned by SHA.
 - Dependabot for npm and GitHub Actions; issue forms and a pull request template.
-- Release workflow: a signed tag `v*` builds, checks and creates a draft GitHub Release.
 - Sign-in: first-run password setup (scrypt hash), signed `HttpOnly`/`SameSite=Strict` session cookie, same-origin (CSRF) checks on every state-changing route, login throttling, sign-out, and `PENNYLOOM_PASSWORD` for headless installs. The MCP endpoint keeps its own bearer token.
 
 ### Security
@@ -66,11 +74,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
 
 ### Fixed
+- The "Report a security vulnerability" link in the issue chooser pointed at the repository's old name.
 - A UTF-8 statement that contains a literal U+FFFD character is no longer re-read as windows-1253 (which garbled every Greek letter in it); decoding now falls back only when the bytes are not valid UTF-8. Found by fuzzing.
 - The heuristic spec guess no longer throws on odd files (a single column, an empty or unnamed header cell, more than 200 blank lines after the header); it returns a valid spec whose placeholder columns show up as a missing-column anomaly in the preview. Found by fuzzing.
 - `schema.ts` now declares the `mcp_audit_at` index that the migrations already create.
 
 ### Changed
+- `docker-compose.yml` pins the image to `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1` instead of `latest`, which pre-releases do not get; set the version there to upgrade.
 - `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.
 - Renamed the project from Ledgerlens to **Pennyloom** (package, UI, MCP server name, export file name).
 - Documented the minimum Node version (22, required by better-sqlite3 13) and enforce it with `engines` and `.nvmrc`.
@@ -78,6 +88,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Security
 - Override `unzipper` to 0.12.5 (zip-slip advisory GHSA-2756-j7rr-9464, reached through exceljs).
+- Override `uuid` to 11.1.1 (GHSA-w5hq-g745-h8pq, reached through exceljs). The remaining moderate advisories, none high or critical, are listed with the reasoning in [SECURITY.md](SECURITY.md#known-dependency-advisories).
 - Updated a transitive dependency (`cross-spawn`) to clear a critical advisory.
 
 ## [0.1.0]

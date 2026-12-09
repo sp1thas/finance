@@ -14,7 +14,18 @@ What to include: affected version or commit, steps to reproduce, impact, and any
 
 ## Supported versions
 
-The project is pre-beta. Only the latest commit on `main` is supported until the first beta release; after that, the latest minor release.
+The project is in beta. The latest release (currently 0.9.0-beta.1) and the latest commit on `main` are supported; security fixes ship as a new pre-release rather than patches to older ones. Release images are signed with cosign and carry build provenance; see [RELEASING.md](RELEASING.md#verifying-a-release).
+
+## Known dependency advisories
+
+Releases fail on any high or critical `npm audit` advisory (`npm audit --audit-level=high` in the release workflow; CI runs the same for production dependencies). Fixable advisories are fixed, through an `overrides` entry in `package.json` when the fix is a compatible transitive bump (`unzipper` 0.12.5, `uuid` 11.1.1). As of 0.9.0-beta.1, `npm audit` reports 9 moderate advisories and nothing higher, from two root causes that have no non-breaking fix:
+
+| advisory | path | why it is accepted |
+| --- | --- | --- |
+| [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) (moderate): glob's absolute `ignore` pattern bypassed when the `root`/`cwd` path contains braces | `exceljs` → `archiver` → `archiver-utils`/`zip-stream` → `glob` 7 (5 entries, production) | `archiver` is exceljs's workbook *writer*; Pennyloom only reads uploaded `.xlsx` files (`src/lib/ingest/file-to-csv.ts`), never writes one, and never passes paths or ignore patterns to glob. The fix needs glob 14 (a different API that archiver-utils cannot use) or the `npm audit fix --force` downgrade to exceljs 3.4.0, which is breaking. |
+| [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99) (moderate): esbuild's development server answers requests from any website | `drizzle-kit` → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → `esbuild` ≤0.24 (4 entries, dev only) | Development dependency, not in the image or the production install. Pennyloom never starts esbuild's `serve` mode; drizzle-kit is used only by `npm run db:studio` and the schema drift test. The only offered fix downgrades drizzle-kit to 0.18, which is breaking. |
+
+These are re-checked for every release. An exceljs release that drops `archiver` 5 or a drizzle-kit release without `@esbuild-kit` clears them.
 
 ## Scope and known limitations
 
