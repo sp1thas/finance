@@ -26,3 +26,4 @@ ROADMAP.md
 Dockerfile
 docker-compose.yml
 .dockerignore
+deploy

@@ -1,0 +1,40 @@
+manifestVersion: 1
+id: pennyloom
+category: finance
+name: Pennyloom
+version: "0.9.0-beta.1"
+tagline: Categorise bank statements locally, export one clean CSV
+description: >-
+  Pennyloom turns the CSV and XLSX statements your banks already give you into one
+  categorised ledger. Upload a statement from any bank: a model drafts a parser for its
+  format once, and every later import of that format is deterministic. Transactions are
+  deduplicated, internal transfers between your accounts are paired, and each row gets a
+  COICOP 2018 category that you review. Rules are written in plain language, tested against
+  your history and only applied after you approve them.
+
+
+  Analytics, monthly and annual reports, budgets per household member and a read-only MCP
+  endpoint for your own AI assistant are built in. Export everything as a single CSV.
+
+
+  The model is optional and pluggable: OpenRouter, or any OpenAI-compatible server such as
+  Ollama on your own hardware. Your ledger stays in a SQLite database on your Umbrel, with
+  automatic snapshots.
+
+
+  Sign in with the password shown on this page. Load demo data from the Overview to try it
+  without uploading anything.
+releaseNotes: >-
+  First Umbrel release of Pennyloom (public beta).
+developer: sp1thas
+website: https://github.com/sp1thas/pennyloom
+dependencies: []
+repo: https://github.com/sp1thas/pennyloom
+support: https://github.com/sp1thas/pennyloom/issues
+port: 8573
+gallery: []
+path: ""
+defaultUsername: ""
+deterministicPassword: true
+submitter: sp1thas
+submission: https://github.com/getumbrel/umbrel-apps/pull/FIXME

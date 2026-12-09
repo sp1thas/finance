@@ -61,6 +61,7 @@ Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSW
 - **Upgrading.** Set the release in the compose file's `image:` line (images are tagged by version, such as `0.9.0-beta.1`; pre-releases get no `latest`), then `docker compose pull && docker compose up -d`. Migrations run on start, after a pre-migration snapshot. See [docs/upgrading.md](docs/upgrading.md).
 - **Verify the image.** Release images are signed with cosign (keyless) and carry build provenance; the command is in [RELEASING.md](RELEASING.md#verifying-a-release).
 - Run the same checks CI runs against any image with `scripts/docker-smoke.sh <image>` (read-only start, non-root, health, setup, persistence across a container replacement).
+- **Home-server platforms.** An Unraid template, an Umbrel app package and a YunoHost manifest draft are in `deploy/`, all pinned to a release tag. Behind a platform proxy the first password comes from `PENNYLOOM_PASSWORD`, since browser setup only accepts loopback. See [docs/distribution.md](docs/distribution.md).
 
 ## Where data lives
 

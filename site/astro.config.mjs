@@ -26,6 +26,7 @@ export default defineConfig({
             { label: 'Backup and restore', slug: 'backup' },
             { label: 'Upgrading', slug: 'upgrading' },
             { label: 'Raspberry Pi 5', slug: 'raspberry-pi' },
+            { label: 'Umbrel, YunoHost, PikaPods, Unraid', slug: 'distribution' },
           ],
         },
         {
