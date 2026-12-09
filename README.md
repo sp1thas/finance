@@ -2,6 +2,8 @@
 
 Local-first app that turns bank statements — **CSV or Excel** — into one categorised CSV, using an LLM you choose on OpenRouter. The parser is not code — it is a prompt plus a compiled spec that you approve once per account and that then runs deterministically.
 
+Docs and site: <https://sp1thas.github.io/pennyloom/>
+
 ## What it does
 
 1. **Upload** a CSV or XLSX with context: organisation, person, account type, currency, plus free-text notes.

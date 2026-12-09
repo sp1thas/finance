@@ -1,0 +1,89 @@
+---
+title: Pennyloom
+description: Local-first bank statement categoriser. CSV or Excel in, one categorised CSV out. Parsers written by an LLM once and run deterministically; your rules before any model.
+template: splash
+editUrl: false
+hero:
+  tagline: Turn bank statements, CSV or Excel, into one categorised CSV, on your own machine. A model writes each bank's parser once; after that, imports and your rules run without it.
+  actions:
+    - text: Install
+      link: install/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/sp1thas/pennyloom
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, Code, LinkCard } from '@astrojs/starlight/components';
+import meta from '../../generated/meta.json';
+import { page } from '../../../site.config.mjs';
+
+## What it is
+
+Pennyloom is a small self-hosted app for people who want to know where their money goes
+without handing their bank history to a budgeting service. Upload the statements your banks
+already give you, approve how each one is read, categorise with rules you can read, and export
+one CSV with stable ids that any spreadsheet can use.
+
+<CardGrid>
+  <Card title="Local-first" icon="laptop">
+    One process and one SQLite file in a folder you choose. No account and no cloud service.
+    It listens on `127.0.0.1` only, behind a password. Backups and restore are built in.
+  </Card>
+  <Card title="Parsers written by an LLM, run as data" icon="document">
+    For a new bank, a model (or the built-in heuristics) drafts a parser: a prose description
+    plus a JSON spec. You preview it, edit it and approve it. Every later import applies that
+    spec deterministically: free, reproducible, with no model in the loop.
+  </Card>
+  <Card title="Rules before the LLM" icon="approve-check">
+    Approved rules run first and cost nothing, then merchant memory, and only then an optional
+    model suggestion constrained to the COICOP 2018 tree. Each rule is tested against your
+    history before you approve it. Nothing is accepted automatically.
+  </Card>
+  <Card title="Your model, your choice" icon="setting">
+    OpenRouter by default, or any OpenAI-compatible server such as Ollama or LM Studio, so
+    nothing has to leave your machine. Every call shows its cost first, and optional redaction
+    swaps IBANs, card numbers and names for placeholders.
+  </Card>
+  <Card title="Greek 30% e-spending tracker" icon="star">
+    Estimates each person's progress toward the Greek requirement to spend 30% of income
+    electronically, the shortfall, the extra tax on it and the weeks left. The UI is available
+    in Greek and English.
+  </Card>
+  <Card title="Read-only MCP" icon="puzzle">
+    Connect an AI assistant to `/api/mcp` with a per-client token. It can read your context,
+    ledger and budgets and make recommendations; changes still happen in the UI, where you
+    approve them.
+  </Card>
+</CardGrid>
+
+## Install with one command
+
+With Docker, fetch the compose file and start it. It runs the pinned, signed multi-arch image
+(`linux/amd64`, `linux/arm64`) as a non-root user on a read-only filesystem, published on
+`127.0.0.1:3000` only:
+
+<Code
+  lang="bash"
+  code={`curl -fsSLO https://raw.githubusercontent.com/sp1thas/pennyloom/main/docker-compose.yml
+docker compose up -d   # runs ${meta.image}`}
+/>
+
+Then open `http://localhost:3000`, choose a password and press **Load demo data** to look
+around with synthetic statements, no API key needed. Native Node and Raspberry Pi installs are
+in the <a href={page('install')}>install guide</a>.
+
+## Read more
+
+<CardGrid>
+  <LinkCard title="Install" href={page('install')} description="Docker or Node, configuration, first run, sign-in and network exposure." />
+  <LinkCard title="Importing statements" href={page('importing')} description="Parsers, spreadsheets and encodings, duplicates, transfers and the export." />
+  <LinkCard title="Rules and categories" href={page('rules')} description="The decision order, testing rules against history, the COICOP tree." />
+  <LinkCard title="Backup and restore" href={page('backup')} description="Snapshots, restore, config backups and schema versions." />
+  <LinkCard title="What is sent to the model" href={page('ai-data-flow')} description="Each AI task's request, how to see it first, and optional redaction." />
+  <LinkCard title="Threat model" href={page('threat-model')} description="What Pennyloom protects, from whom, and what remains risky." />
+</CardGrid>
+
+Pennyloom is a beta. The e-spending tracker is an estimate, not tax advice. Released under the
+[AGPL-3.0](https://github.com/sp1thas/pennyloom/blob/main/LICENSE).

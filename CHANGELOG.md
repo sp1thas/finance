@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Docs and landing site on GitHub Pages (<https://sp1thas.github.io/pennyloom/>), built with Astro Starlight in `site/` (its own `package.json`, outside the app build, type check and Docker context). Pages are synced from `docs/`, `CONTRIBUTING.md` and `SECURITY.md` at build time, so `docs/` stays the single source, and the landing page shows the image pinned in `docker-compose.yml`. `.github/workflows/site.yml` builds it on pull requests and deploys from `main`. The URL and base path come from `SITE_URL`/`SITE_BASE`, so a custom domain needs no code change (`site/README.md`).
+- New docs pages: install, importing statements, rules and categories, context and MCP.
 - Distribution listings, prepared for submission ([docs/distribution.md](docs/distribution.md)). All are pinned to `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1`, never `latest`, persist `/data`, and keep the image's hardening.
   - An Unraid Community Applications template (`deploy/unraid/pennyloom.xml`) with a required, masked `PENNYLOOM_PASSWORD`.
   - An Umbrel app package in the `umbrel-apps` format (`deploy/umbrel/pennyloom/`). It sits behind `app_proxy` with Umbrel's sign-in kept on, and seeds the app password from `APP_PASSWORD`.
