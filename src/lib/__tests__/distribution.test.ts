@@ -156,7 +156,9 @@ describe("Umbrel app", () => {
   const web = umbrel.services.web;
 
   it("pins the release image (optionally with a digest) and never builds", () => {
-    expect(String(web.image)).toMatch(new RegExp(`^${IMAGE}:${RELEASE.replace(/\./g, "\\.")}(@sha256:[a-f0-9]{64})?$`));
+    const [ref, digest] = String(web.image).split("@");
+    expect(ref).toBe(`${IMAGE}:${RELEASE}`);
+    if (digest !== undefined) expect(digest).toMatch(/^sha256:[a-f0-9]{64}$/);
     expect(web.build).toBeUndefined();
   });
 
