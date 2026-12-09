@@ -107,11 +107,11 @@ docker compose pull && docker compose up -d
 To confirm a real Pi 5 and share the result, open an issue or comment on the Raspberry Pi issue with the output of these steps:
 
 1. `uname -m` (must say `aarch64`), `cat /proc/device-tree/model`, `free -h`, and `node --version` for a native install.
-2. Start a **fresh** server with an empty `TXN_HOME`, native or Docker. The benchmark completes first-run setup itself.
+2. Start a **fresh** server with an empty `TXN_HOME`, native or Docker, and copy the setup code it prints to its log. The benchmark completes first-run setup itself with that code.
 3. From a checkout with dev dependencies installed (`npm ci`), run:
 
    ```bash
-   npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3000 --label "Pi 5, native"   # or "Pi 5, docker"
+   npx tsx scripts/import-benchmark.ts --url http://127.0.0.1:3000 --setup-code <code from the log> --label "Pi 5, native"   # or "Pi 5, docker"
    ```
 
 4. Note the server's memory afterwards: `docker stats --no-stream` for Docker, or `ps -o rss,args -C node` for native.

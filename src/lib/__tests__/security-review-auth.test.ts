@@ -7,7 +7,7 @@ import { jsonRequest, readBody, useTempHome } from "./helpers";
 
 /**
  * Internal pre-review for the independent security review (#39): authentication, sessions,
- * brute force, the loopback setup rule and CSRF. Each block names its probe in
+ * brute force, the first-run setup code and CSRF. Each block names its probe in
  * docs/review/internal-pre-review.md. Synthetic passwords only.
  */
 let proxyModule: typeof import("@/proxy");
@@ -16,6 +16,7 @@ let session: typeof import("@/lib/auth/session");
 let throttle: typeof import("@/lib/auth/throttle");
 let setup: typeof import("@/app/api/auth/setup/route");
 let login: typeof import("@/app/api/auth/login/route");
+let setupCode: typeof import("@/lib/auth/setup-code");
 
 const PASSWORD = "synthetic review password";
 
@@ -28,6 +29,7 @@ beforeAll(async () => {
   throttle = await import("@/lib/auth/throttle");
   setup = await import("@/app/api/auth/setup/route");
   login = await import("@/app/api/auth/login/route");
+  setupCode = await import("@/lib/auth/setup-code");
 });
 
 beforeEach(() => throttle.recordSuccess());
@@ -42,7 +44,7 @@ const SAME_ORIGIN = { origin: "http://localhost:3000" };
 const cookieOf = (response: Response) => (response.headers.get("set-cookie") ?? "").split(";")[0];
 const tokenOf = (response: Response) => cookieOf(response).split("=")[1] ?? "";
 
-describe("P4 Host-header tricks around the loopback setup rule", () => {
+describe("P4 Host-header tricks around first-run setup", () => {
   it("treats only loopback names as loopback", () => {
     for (const host of ["localhost", "localhost:3000", "LOCALHOST:3000", "127.0.0.1", "127.8.9.10:80", "[::1]:3000", "app.localhost"]) {
       expect(isLoopbackHost(host), host).toBe(true);
@@ -61,7 +63,8 @@ describe("P4 Host-header tricks around the loopback setup rule", () => {
     }
   });
 
-  it("refuses setup when the request carries no Host header (fixed in this review)", async () => {
+  it("refuses setup without the code even when the request carries no Host header", async () => {
+    setupCode.issueSetupCode(() => {});
     const request = new Request("http://localhost:3000/api/auth/setup", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -73,7 +76,7 @@ describe("P4 Host-header tricks around the loopback setup rule", () => {
     expect(store.isConfigured()).toBe(false);
   });
 
-  it("refuses setup for a non-loopback Host, as a DNS-rebinding page would send", async () => {
+  it("refuses setup without the code for a non-loopback Host, as a DNS-rebinding page would send", async () => {
     for (const host of ["rebind.evil.example:3000", "localhost.evil.example"]) {
       const response = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }, { host }));
       expect(response.status).toBe(403);
@@ -81,13 +84,31 @@ describe("P4 Host-header tricks around the loopback setup rule", () => {
     expect(store.isConfigured()).toBe(false);
   });
 
-  it("KNOWN (#115): a client that can reach the port can claim a fresh install by sending Host: localhost", async () => {
-    // The route only sees the Host header, which any non-browser client sets freely. Without
-    // PENNYLOOM_PASSWORD, an install published beyond loopback can be claimed this way.
+  it("FIXED (#115): sending Host: localhost no longer claims a fresh install without the setup code", async () => {
+    const code = setupCode.issueSetupCode(() => {});
     const spoofed = await setup.POST(
       jsonRequest("POST", "/api/auth/setup", { password: PASSWORD }, { host: "localhost:3000", "x-forwarded-for": "203.0.113.7" }),
     );
-    expect(spoofed.status).toBe(200);
+    expect(spoofed.status).toBe(403);
+    const guessed = await setup.POST(
+      jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code: setupCode.generateSetupCode() }, { host: "localhost:3000" }),
+    );
+    expect(guessed.status).toBe(403);
+    expect(store.isConfigured()).toBe(false);
+
+    // guessing the code is charged to the login throttle
+    throttle.recordSuccess();
+    const guesses = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code: setupCode.generateSetupCode() })),
+      ),
+    );
+    expect(guesses.filter((response) => response.status === 429).length).toBeGreaterThanOrEqual(7);
+    expect((await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code }))).status).toBe(429);
+
+    throttle.recordSuccess();
+    const owner = await setup.POST(jsonRequest("POST", "/api/auth/setup", { password: PASSWORD, code }));
+    expect(owner.status).toBe(200);
     expect(store.isConfigured()).toBe(true);
   });
 });

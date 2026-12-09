@@ -19,7 +19,7 @@ Commit: the latest `main` (or the commit named in your invitation). Release: 0.9
 | Session cookie | `src/lib/auth/cookies.ts` (`startSession`, `endSession`) | `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` when the request is HTTPS or `X-Forwarded-Proto: https`. |
 | Login | `src/app/api/auth/login/route.ts` | Throttled; the attempt is charged before the hash runs. |
 | Rate limiting | `src/lib/auth/throttle.ts` (`retryAfterSeconds`, `recordFailure`, `recordSuccess`) | One process-wide counter: 5 free attempts, then exponential delay up to 15 minutes. Deliberately not per IP (headers can be spoofed). |
-| Setup-on-loopback rule | `src/app/api/auth/setup/route.ts`, `src/lib/exposure.ts` (`isLoopbackHost`) | First password only when the `Host` header is a loopback name. Known weakness: sp1thas/pennyloom#115. |
+| First-run setup code | `src/app/api/auth/setup/route.ts`, `src/lib/auth/setup-code.ts` | First password only with the one-time code printed to the server log at start (140 bits, SHA-256 kept in memory, constant-time compare, charged to the login throttle, forgotten after setup). Not printed when `PENNYLOOM_PASSWORD` seeds the password. The `Host` header is not consulted (sp1thas/pennyloom#115). |
 | Sign-in redirect | `src/app/login/page.tsx`, `src/lib/auth/redirect.ts` (`safeNextPath`) | `?next=` limited to a path on this app. |
 | CSRF / origin | `src/lib/auth/origin.ts` (`isSameOrigin`) | Unsafe methods need `Origin` (or, when `Origin` is absent or `null`, `Referer`) whose host equals `Host`. Neither header: refused. |
 | Security headers | `next.config.ts` (`SECURITY_HEADERS`) | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`. No script CSP yet (sp1thas/pennyloom#117). |
@@ -83,7 +83,8 @@ From [SECURITY.md](../../SECURITY.md) and [docs/threat-model.md](../threat-model
 ```
 src/proxy.ts                     edge guard (auth, CSRF, public routes)
 src/lib/auth/                    password, session, cookies, throttle, origin, redirect, store
-src/lib/exposure.ts              loopback Host check (setup rule, exposure banner)
+src/lib/exposure.ts              loopback Host check (exposure banner)
+src/lib/auth/setup-code.ts       one-time first-run setup code
 src/app/api/auth/                login, logout, setup
 src/app/api/mcp/                 MCP endpoint and token management
 src/lib/mcp/                     MCP server (read-only tools) and tokens
@@ -118,7 +119,8 @@ A local instance with demo data, in a throwaway data directory:
 ```bash
 export TXN_HOME="$(mktemp -d)"
 npm run dev                      # http://localhost:3000, bound to 127.0.0.1
-# open /setup, choose a 12+ character password, then click "Load demo data" on the Overview
+# open /setup, enter the setup code from the server output and a 12+ character password,
+# then click "Load demo data" on the Overview
 ```
 
 or headless, with the password from the environment and the demo loaded over the API:
@@ -148,7 +150,7 @@ Model calls are never needed for this review. If you want to exercise them, poin
 Starting points, not a checklist. The pre-review already tried the items marked *(probed)*; see its results before repeating them.
 
 - **Proxy bypass:** encoded or doubled slashes, `..` segments, trailing dots, case, `%2F`, Next.js internal headers (`x-middleware-subrequest`, `x-invoke-*`, `x-nextjs-*`), RSC and server action requests (`Next-Action` header) to pages *(partly probed)*.
-- **Setup:** `Host` variants, HTTP/1.0 without `Host`, IPv6 forms, proxies that rewrite `Host`, races between two setup requests *(Host probed; #115)*.
+- **Setup:** guessing or replaying the setup code, the code after setup or a restart, where the code can leak (logs, error responses), races between two setup requests *(Host probed and dropped from setup; #115)*.
 - **Sessions:** token forgery, algorithm confusion, base64url edge cases, replay after logout (#116), cookie tossing from a sibling `*.localhost` origin, `Secure` flag behind a TLS proxy.
 - **Throttle:** parallel guesses *(probed, fixed)*, many sessions, resetting it via restart or `recordSuccess`, lockout of the owner (documented trade-off).
 - **CSRF and the browser:** `Origin: null` with a forged `Referer`, form posts with `text/plain`, DNS rebinding against a fresh install, framing, `window.opener`, open redirects after sign-in *(probed, fixed)*.

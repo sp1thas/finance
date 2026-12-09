@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SchemaTooNewError } from "@/db/backup";
 import { isSameOrigin } from "@/lib/auth/origin";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
+import { ensureSetupCode, hasSetupCode } from "@/lib/auth/setup-code";
 import { isConfigured, seedPasswordFromEnv, sessionSecret } from "@/lib/auth/store";
 
 const PUBLIC_PAGES = new Set(["/login", "/setup"]);
@@ -48,6 +49,8 @@ async function guard(request: NextRequest) {
   const isPublic = PUBLIC_PAGES.has(pathname) || PUBLIC_API.has(pathname);
 
   if (!isConfigured()) {
+    // Normally printed at startup (src/instrumentation.ts); this covers a database emptied since.
+    if (!hasSetupCode()) await ensureSetupCode();
     if (pathname === "/setup" || pathname === "/api/auth/setup") return withBareLayout(request);
     if (isApi) return NextResponse.json({ error: "Setup required: open /setup first" }, { status: 401 });
     return NextResponse.redirect(new URL("/setup", request.url));

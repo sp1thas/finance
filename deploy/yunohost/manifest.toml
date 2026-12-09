@@ -51,7 +51,7 @@ ram.runtime = "300M"
     type = "group"
     default = "admins"
 
-    # The browser setup page only accepts requests from the server itself, so behind nginx the
+    # Without a password the browser setup page needs a one-time code from the journal, so the
     # first password comes from here (written to PENNYLOOM_PASSWORD in the systemd unit's env file).
     [install.password]
     type = "password"

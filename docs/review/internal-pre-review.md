@@ -12,7 +12,7 @@ Before inviting outside reviewers (sp1thas/pennyloom#39, brief in [brief.md](bri
 | # | Finding | Severity | Status |
 | --- | --- | --- | --- |
 | F1 | Login throttle bypassed by sending guesses in parallel; unbounded parallel scrypt could also exhaust memory | Medium | Fixed |
-| F2 | First-run setup can be claimed by any client that sends `Host: localhost` | Medium | Filed: sp1thas/pennyloom#115 |
+| F2 | First-run setup can be claimed by any client that sends `Host: localhost` | Medium | Fixed after the review: one-time setup code (sp1thas/pennyloom#115) |
 | F3 | First-run setup allowed a request with no `Host` header at all | Low | Fixed |
 | F4 | Oversized sheets were refused only after exceljs had loaded the whole workbook (~0.9 GB peak for a 5 MB file) | Low | Fixed |
 | F5 | Open redirect after sign-in via `?next=/\evil.example` | Low | Fixed |
@@ -51,7 +51,7 @@ No high-severity finding. Everything else probed held; details below.
 
 - **Probe:** `isLoopbackHost` against look-alikes (`localhost.evil.example`, `127.0.0.1.nip.io`, `0.0.0.0`, IPv4-mapped IPv6, trailing dot, extra colons); setup with a DNS-rebinding style `Host`; setup without a `Host` header; setup with a spoofed `Host: localhost:3000` and a foreign `X-Forwarded-For`.
 - **Result:** look-alikes and rebinding hosts are refused. **F3:** a request with no `Host` header (possible over HTTP/1.0) counted as loopback. **F2:** a spoofed `Host: localhost` is accepted from anywhere: the route only sees the header, and Next.js fills in `X-Forwarded-For` only when the client did not send one, so there is nothing trustworthy to check. A reverse proxy that forwards `Host: 127.0.0.1` (nginx's default) does the same for every visitor.
-- **Fix:** F3 fixed: setup now requires a `Host` header (`src/app/api/auth/setup/route.ts`). F2 needs a design change (a one-time setup code printed to the server log) and is filed as sp1thas/pennyloom#115. Until then: set `PENNYLOOM_PASSWORD` whenever the port is reachable from anything but the machine itself; every distribution listing already does.
+- **Fix:** F3 fixed: setup now requires a `Host` header (`src/app/api/auth/setup/route.ts`). F2 needed a design change and was filed as sp1thas/pennyloom#115, since fixed: setup requires a one-time code printed to the server log (`src/lib/auth/setup-code.ts`), and the `Host` check was dropped from setup because the code makes it redundant. The probe in `security-review-auth.test.ts` now asserts the refusal.
 - **Severity:** F2 medium (non-default exposure, fresh install without `PENNYLOOM_PASSWORD`, attacker first). F3 low.
 
 ### P5 CSRF on state-changing routes, and framing

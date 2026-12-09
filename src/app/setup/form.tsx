@@ -11,6 +11,7 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/auth/limits";
 export function SetupForm() {
   const router = useRouter();
   const t = useT("auth");
+  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export function SetupForm() {
     setBusy(true);
     setError(null);
     try {
-      await postJson("/api/auth/setup", { password });
+      await postJson("/api/auth/setup", { code, password });
       router.replace("/");
       router.refresh();
     } catch (err) {
@@ -41,11 +42,21 @@ export function SetupForm() {
         />
         <CardBody>
           <form onSubmit={submit} className="space-y-4">
+            <Field label={t("setupCode")} hint={t("setupCodeHint")}>
+              <Input
+                type="text"
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                autoFocus
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </Field>
             <Field label={t("password")} hint={t("passwordHint", { min: MIN_PASSWORD_LENGTH })}>
               <Input
                 type="password"
                 autoComplete="new-password"
-                autoFocus
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
@@ -67,7 +78,7 @@ export function SetupForm() {
             <Button
               type="submit"
               variant="primary"
-              disabled={busy || password.length < MIN_PASSWORD_LENGTH || password !== confirm}
+              disabled={busy || code.trim() === "" || password.length < MIN_PASSWORD_LENGTH || password !== confirm}
               className="w-full"
             >
               {t("setPassword")}

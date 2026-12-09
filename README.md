@@ -61,7 +61,7 @@ Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSW
 - **Upgrading.** Set the release in the compose file's `image:` line (images are tagged by version, such as `0.9.0-beta.1`; pre-releases get no `latest`), then `docker compose pull && docker compose up -d`. Migrations run on start, after a pre-migration snapshot. See [docs/upgrading.md](docs/upgrading.md).
 - **Verify the image.** Release images are signed with cosign (keyless) and carry build provenance; the command is in [RELEASING.md](RELEASING.md#verifying-a-release).
 - Run the same checks CI runs against any image with `scripts/docker-smoke.sh <image>` (read-only start, non-root, health, setup, persistence across a container replacement).
-- **Home-server platforms.** An Unraid template, an Umbrel app package and a YunoHost manifest draft are in `deploy/`, all pinned to a release tag. Behind a platform proxy the first password comes from `PENNYLOOM_PASSWORD`, since browser setup only accepts loopback. See [docs/distribution.md](docs/distribution.md).
+- **Home-server platforms.** An Unraid template, an Umbrel app package and a YunoHost manifest draft are in `deploy/`, all pinned to a release tag. Each sets the first password with `PENNYLOOM_PASSWORD`, so no setup code is needed. See [docs/distribution.md](docs/distribution.md).
 
 ## Where data lives
 
@@ -252,8 +252,8 @@ The first time you open the app it asks you to choose a password (at least 12 ch
 - Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Changing the password signs everyone out.
 - Every state-changing request must come from the same origin, which blocks cross-site request forgery.
 - Repeated wrong passwords are slowed down (5 free attempts, then growing delays up to 15 minutes).
-- First-run setup is only accepted from the machine running the server (`http://localhost:3000/setup`). For a headless install, set `PENNYLOOM_PASSWORD` in the environment; it is used only when no password exists yet.
-- Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then open `/setup` again.
+- First-run setup needs a one-time **setup code** that the server prints to its log on start (the terminal running `npm start`, `docker logs pennyloom` or `journalctl`), as a line starting `Pennyloom first-run setup code:`. Only someone who can read that log can set the first password, from this machine or through a reverse proxy. The code works once; a restart before setup prints a new one. For a headless install, set `PENNYLOOM_PASSWORD` in the environment instead; it is used only when no password exists yet, and then no code is printed.
+- Forgot the password? Stop the app and run `sqlite3 "$TXN_HOME/db.sqlite" "delete from settings where key in ('authPasswordHash','authSessionSecret')"`, then restart it and open `/setup` with the new setup code from the log.
 
 ## Network exposure
 
