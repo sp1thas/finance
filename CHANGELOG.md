@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Documentation
+- The install docs no longer say the beta image is missing from GHCR, and every quick start mentions the one-time setup code (from `docker compose logs`) or `PENNYLOOM_PASSWORD`.
+
 ## [0.9.0-beta.1] - 2026-12-10
 
 First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened upload and rule parsing), installs with one command (`docker compose up -d`, a signed multi-arch image on GHCR), backs itself up and restores, and ships with demo data, a threat model, reports, balance reconciliation, a Greek 30% e-spending tracker and a Greek and English UI. Upgrading from v0.4.0: back up, update, start; migrations run automatically after a pre-migration snapshot ([docs/upgrading.md](docs/upgrading.md)).
