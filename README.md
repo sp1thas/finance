@@ -38,10 +38,8 @@ With Docker, using the release pinned in `docker-compose.yml` (`ghcr.io/sp1thas/
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/sp1thas/pennyloom/main/docker-compose.yml
-docker compose up -d                 # then open http://localhost:3000 and choose a password
+docker compose up -d                 # then open http://localhost:3000 with the setup code from `docker compose logs`
 ```
-
-> The `0.9.0-beta.1` image is not on GHCR yet: the release tag that publishes it is still pending. Until it is, build the same image from a checkout with `docker compose up -d --build`, or run it natively (below).
 
 Native Node, the full configuration and a Raspberry Pi guide are in [docs/install.md](docs/install.md); the hardened Docker setup is described under [Docker](#docker).
 
@@ -139,7 +137,7 @@ docker compose pull && docker compose up -d     # the published image
 docker compose up -d --build                    # or build from this checkout
 ```
 
-Then open `http://localhost:3000` and choose a password, or set `PENNYLOOM_PASSWORD` (and optionally `OPENROUTER_API_KEY`, or `LLM_BASE_URL`/`LLM_API_KEY` for a local model server) in a `.env` file next to the compose file before the first start. From inside the container, a model server on the Docker host is `http://host.docker.internal:<port>/v1`, not `localhost`. **Load demo data** works in the image too, because the synthetic fixtures are bundled.
+Then open `http://localhost:3000` and choose a password with the one-time setup code from `docker compose logs pennyloom`, or set `PENNYLOOM_PASSWORD` (and optionally `OPENROUTER_API_KEY`, or `LLM_BASE_URL`/`LLM_API_KEY` for a local model server) in a `.env` file next to the compose file before the first start. From inside the container, a model server on the Docker host is `http://host.docker.internal:<port>/v1`, not `localhost`. **Load demo data** works in the image too, because the synthetic fixtures are bundled.
 
 - **Data** lives on the named volume `pennyloom-data`, mounted at `/data` (`TXN_HOME`). It survives `docker compose down`, upgrades and rebuilds; `docker compose down -v` deletes it.
 - **Loopback only.** The port is published on `127.0.0.1:3000`. Inside the container the server listens on all interfaces, which is only reachable through that mapping. To use it from other devices, put an HTTPS reverse proxy in front (see [Network exposure](#network-exposure)) rather than publishing `0.0.0.0`.
@@ -343,7 +341,7 @@ Migrations are applied automatically on first database access (`src/db/migrate.t
 
 ## Sign-in
 
-The first time you open the app it asks you to choose a password (at least 12 characters). It is stored only as a salted scrypt hash. After that every page and API route requires signing in, except `/api/mcp`, which has its own bearer token.
+The first time you open the app it asks for the one-time setup code from the server log and a password (at least 12 characters). It is stored only as a salted scrypt hash. After that every page and API route requires signing in, except `/api/mcp`, which has its own bearer token.
 
 - Sessions last 7 days and use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` behind HTTPS). Each session is also recorded on the server (only a hash of its id), so signing out ends it for good: a copy of the cookie stops working too.
 - **Settings → Sign-in and sessions** lists the active sessions (device, signed in, last seen), has **Sign out everywhere** (ends every session, this one included, without changing the password) and changes the password, which signs out every other browser.
