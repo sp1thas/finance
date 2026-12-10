@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- Greek UI wording is more consistent (#113): one rendering per recurring term (ledger is «βιβλίο κινήσεων», the COICOP levels are διαίρεση, ομάδα, τάξη and «τελική κατηγορία», the widening prompt is «πρόταση γενίκευσης», settled is «τακτοποιημένος», browser is «πρόγραμμα περιήγησης», AI stays «AI», a person is «πρόσωπο»), plus a spelling fix. Only Greek values changed; keys and placeholders are the same.
+
 ### Documentation
 - The install docs no longer say the beta image is missing from GHCR, and every quick start mentions the one-time setup code (from `docker compose logs`) or `PENNYLOOM_PASSWORD`.
 

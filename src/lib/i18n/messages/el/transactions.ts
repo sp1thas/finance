@@ -3,10 +3,10 @@ import type { TranslationOf } from "../types";
 
 export const transactions: TranslationOf<typeof source> = {
   metaTitle: "Συναλλαγές · Pennyloom",
-  eyebrow: "Καθολικό",
+  eyebrow: "Βιβλίο κινήσεων",
   title: "Όλες οι συναλλαγές",
   description:
-    "Σταθερά αναγνωριστικά, το κείμενο όπως το τύπωσε η τράπεζα, μία κατηγορία ανά γραμμή. Πατήστε μια κατηγορία για να την αλλάξετε· στη συνέχεια θα σας προταθεί να επεκταθεί σε παρόμοιες συναλλαγές.",
+    "Σταθερά αναγνωριστικά, το κείμενο όπως το τύπωσε η τράπεζα, μία κατηγορία ανά γραμμή. Πατήστε μια κατηγορία για να την αλλάξετε· στη συνέχεια εμφανίζεται η πρόταση γενίκευσης σε παρόμοιες συναλλαγές.",
   hideDuplicates: "Απόκρυψη διπλοτύπων",
   findDuplicates: "Εύρεση διπλοτύπων",
   exportCsv: "Εξαγωγή CSV",
@@ -28,7 +28,7 @@ export const transactions: TranslationOf<typeof source> = {
   "source.memory": "Μνήμη",
   "source.manual": "Χειροκίνητα",
   allAccounts: "Όλοι οι λογαριασμοί",
-  anyone: "Όλα τα άτομα",
+  anyone: "Όλα τα πρόσωπα",
   allCategories: "Όλες οι κατηγορίες",
   vendorPlaceholder: "Έμπορος",
   ruleSaved: "Ο κανόνας αποθηκεύτηκε",

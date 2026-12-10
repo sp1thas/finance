@@ -14,7 +14,7 @@ export const context: TranslationOf<typeof source> = {
 
   mcpTitle: "Endpoint MCP",
   mcpDescription:
-    "Συνδέστε έναν πελάτη MCP σε αυτό το URL με ένα bearer token. Η πρόσβαση είναι μόνο για ανάγνωση: ένας σύμβουλος μπορεί να αναλύει και να προτείνει, όχι να αλλάζει το καθολικό. Τα διακριτικά (tokens) αποθηκεύονται κρυπτογραφικά κατακερματισμένα και εμφανίζονται μόνο μία φορά.",
+    "Συνδέστε έναν πελάτη MCP σε αυτό το URL με ένα bearer token. Η πρόσβαση είναι μόνο για ανάγνωση: ένας σύμβουλος μπορεί να αναλύει και να προτείνει, όχι να αλλάζει το βιβλίο κινήσεων. Τα tokens αποθηκεύονται κρυπτογραφικά κατακερματισμένα και εμφανίζονται μόνο μία φορά.",
   readOnly: "μόνο ανάγνωση",
   endpoint: "Endpoint",
   copyEndpoint: "Αντιγραφή endpoint",
@@ -35,7 +35,7 @@ export const context: TranslationOf<typeof source> = {
   recentCalls: "Πρόσφατες κλήσεις",
   revokedToken: "token που ανακλήθηκε",
   noValidToken: "χωρίς έγκυρο token",
-  clipboardBlocked: "Το πρόχειρο έχει αποκλειστεί από τον περιηγητή",
+  clipboardBlocked: "Το πρόχειρο έχει αποκλειστεί από το πρόγραμμα περιήγησης",
   couldNotCreateToken: "Η δημιουργία του token απέτυχε",
   couldNotRevokeToken: "Η ανάκληση του token απέτυχε",
 
