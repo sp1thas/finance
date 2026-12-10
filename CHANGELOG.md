@@ -4,21 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-### Changed
-- Releases can be started from the GitHub Releases page: the release workflow no longer requires a signed tag (it reports the signature instead) and fills in a release that already exists. Images are still signed with cosign and carry build provenance.
-
-### Added
-- Hosted version waitlist on the docs site (`/waitlist/`, #41): what a hosted Pennyloom would be (linking the cloud design draft and the #44 decision), what joining means, a privacy notice (email only by default, consent, MailerLite in the EU as processor, double opt-in, retention, unsubscribe and deletion contact), and an optional "what would you pay" question for the pricing test (#43). Sign-ups go to a MailerLite embedded form posted as plain HTML; no MailerLite script is loaded. The account and form IDs, the privacy contact and the optional price field come from repository variables passed by the Site workflow; until they are set the page says "the waitlist opens soon" and renders no form. `npm test` in `site/` builds the page in both states. Linked from the landing page, the sidebar and the README; owner set-up steps in `site/README.md`.
-- A two-minute demo video with captions ([docs/demo.md](docs/demo.md)): a CSV from an unknown bank in, a model-written parser after the cost is shown, rules and model suggestions, the categorised CSV out and the monthly report. It is embedded in the README and on the site's landing page as a short teaser GIF, with the full MP4 in `docs/assets/`. `npm run demo-video` re-renders both with Playwright and ffmpeg from a throwaway install with synthetic data. The model answers are replayed from `fixtures/demo-video/model-replay.json` by a local OpenAI-compatible endpoint (`scripts/demo-replay.ts`), so the video is reproducible, needs no API key and costs nothing; it says so on screen. `src/lib/__tests__/demo-video.test.ts` checks the demo statement parses with the replayed parser and every replayed answer passes the app's validation.
-
-### Documentation
-- Cloud design draft ([docs/cloud/design.md](docs/cloud/design.md)) for the M6 go/no-go gate (#44): one encrypted SQLite file per household with Litestream point-in-time recovery to EU object storage, migrations across many files, noisy-neighbour limits, a sourced comparison of EU hosts (Hetzner, Scaleway, OVHcloud; prices read on 2026-12-09 or marked not verified), OIDC sign-in reusing the server-side session model, OAuth for MCP per the MCP authorization spec, OpenRouter zero-data-retention routing with per-household spend caps, GDPR roles, DPA, sub-processor and DPIA outlines, data subject rights and breach process, security, a cost-per-household estimate and open questions. Self-hosting stays first-class, free and AGPL. Published in the docs site sidebar; `site/scripts/sync-docs.mjs` now also syncs listed pages from subfolders of `docs/`.
-
-## [0.9.0-beta.1] - 2026-12-09
+## [0.9.0-beta.1] - 2026-12-10
 
 First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened upload and rule parsing), installs with one command (`docker compose up -d`, a signed multi-arch image on GHCR), backs itself up and restores, and ships with demo data, a threat model, reports, balance reconciliation, a Greek 30% e-spending tracker and a Greek and English UI. Upgrading from v0.4.0: back up, update, start; migrations run automatically after a pre-migration snapshot ([docs/upgrading.md](docs/upgrading.md)).
 
 ### Added
+- Hosted version waitlist on the docs site (`/waitlist/`, #41): what a hosted Pennyloom would be (linking the cloud design draft and the #44 decision), what joining means, a privacy notice (email only by default, consent, MailerLite in the EU as processor, double opt-in, retention, unsubscribe and deletion contact), and an optional "what would you pay" question for the pricing test (#43). Sign-ups go to a MailerLite embedded form posted as plain HTML; no MailerLite script is loaded. The account and form IDs, the privacy contact and the optional price field come from repository variables passed by the Site workflow; until they are set the page says "the waitlist opens soon" and renders no form. `npm test` in `site/` builds the page in both states. Linked from the landing page, the sidebar and the README; owner set-up steps in `site/README.md`.
+- A two-minute demo video with captions ([docs/demo.md](docs/demo.md)): a CSV from an unknown bank in, a model-written parser after the cost is shown, rules and model suggestions, the categorised CSV out and the monthly report. It is embedded in the README and on the site's landing page as a short teaser GIF, with the full MP4 in `docs/assets/`. `npm run demo-video` re-renders both with Playwright and ffmpeg from a throwaway install with synthetic data. The model answers are replayed from `fixtures/demo-video/model-replay.json` by a local OpenAI-compatible endpoint (`scripts/demo-replay.ts`), so the video is reproducible, needs no API key and costs nothing; it says so on screen. `src/lib/__tests__/demo-video.test.ts` checks the demo statement parses with the replayed parser and every replayed answer passes the app's validation.
 - README: a GIF of the main flow (statement in, categorised by rules, monthly report), screenshots of every main screen in the dark theme and one in light, a "Why Pennyloom" section, an install section on the pinned image, and a comparison with Actual Budget, Firefly III, YNAB and Monarch Money. Every competitor claim links to that product's own site or repository, read on 2026-12-09, and says "not verified" where those pages did not settle it. The table is mirrored on the docs site as [docs/comparison.md](docs/comparison.md), with where the others are stronger. `src/lib/__tests__/readme.test.ts` keeps the two tables identical, checks every citation resolves and keeps the media small.
 - `scripts/screenshots.ts` (`npm run screenshots -- --gif`): starts the production build with a throwaway `TXN_HOME` and password, loads the demo data, adds a few rules, caps and a synthetic income, imports one more synthetic statement through the wizard, and captures 1440x900 WebP screenshots and the GIF with Playwright (new dev dependency `playwright`; `cwebp` and `ffmpeg` for the output). The demo video can reuse it.
 - Docs and landing site on GitHub Pages (<https://sp1thas.github.io/pennyloom/>), built with Astro Starlight in `site/` (its own `package.json`, outside the app build, type check and Docker context). Pages are synced from `docs/`, `CONTRIBUTING.md` and `SECURITY.md` at build time, so `docs/` stays the single source, and the landing page shows the image pinned in `docker-compose.yml`. `.github/workflows/site.yml` builds it on pull requests and deploys from `main`. The URL and base path come from `SITE_URL`/`SITE_BASE`, so a custom domain needs no code change (`site/README.md`).
@@ -77,6 +69,14 @@ First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened u
 - Dependabot for npm and GitHub Actions; issue forms and a pull request template.
 - Sign-in: first-run password setup (scrypt hash), signed `HttpOnly`/`SameSite=Strict` session cookie, same-origin (CSRF) checks on every state-changing route, login throttling, sign-out, and `PENNYLOOM_PASSWORD` for headless installs. The MCP endpoint keeps its own bearer token.
 
+### Changed
+- Releases can be started from the GitHub Releases page: the release workflow no longer requires a signed tag (it reports the signature instead) and fills in a release that already exists. Images are still signed with cosign and carry build provenance.
+- `docker-compose.yml` pins the image to `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1` instead of `latest`, which pre-releases do not get; set the version there to upgrade.
+- `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.
+- Renamed the project from Ledgerlens to **Pennyloom** (package, UI, MCP server name, export file name).
+- Documented the minimum Node version (22, required by better-sqlite3 13) and enforce it with `engines` and `.nvmrc`.
+- README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
+
 ### Security
 - First-run setup needs a one-time setup code (#115). A fresh install without a password and without `PENNYLOOM_PASSWORD` prints `Pennyloom first-run setup code: XXXX-…` (140 bits, Crockford base32 in groups of four) to the server log on start; the setup page asks for it with the new password. Only its SHA-256 is kept, in memory; a wrong code counts against the login throttle, the code is forgotten once a password is set, and a restart before setup prints a new one. The `Host` header is no longer consulted for setup: any client could spoof `Host: localhost`, and the code works from the same machine and through a reverse proxy alike. Installs with `PENNYLOOM_PASSWORD` never print a code. Scripts that complete setup over HTTP (`scripts/import-benchmark.ts --setup-code`) need the code; `scripts/setup-code-from-log.sh` reads it from a log.
 - Sessions can be revoked on the server (#116). Session tokens (`v2`) carry a random 256-bit session id, and the new `sessions` table (migration 9) keeps only its SHA-256, with created and last-seen times and a short browser summary such as "Firefox on Linux". The proxy accepts a token only while its row exists, with one primary-key lookup. Signing out deletes the row, so a copied cookie stops working too. **Settings → Sign-in and sessions** lists the active sessions and has **Sign out everywhere**, which ends every session without changing the password. It also has a password change, which needs the current password (counted by the login throttle) and signs out every other browser. **Upgrading signs everyone out once**: cookies from earlier builds (`v1`, no session id) are refused ([docs/upgrading.md](docs/upgrading.md)).
@@ -97,6 +97,9 @@ First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened u
 - Rule regexes are guarded against ReDoS: patterns over 200 characters, with nested or repeated unbounded groups, quantified alternation or backreferences are rejected with a clear validation error, and a regex only sees the first 1,000 characters of text. A stored rule that already holds an unsafe pattern simply stops matching.
 - Unexpected server errors return a generic message with an error id (`Something went wrong (error id …)`); the full error is logged server-side under that id, so no stack, path or SQL text reaches the browser. Expected problems (validation, unsupported file type) keep their readable messages.
 - CSV export neutralises formula injection: text cells starting with `=`, `+`, `-`, `@`, tab, CR or LF get a leading single quote, so a hostile bank description cannot run as a spreadsheet formula. Numeric columns are untouched.
+- Override `unzipper` to 0.12.5 (zip-slip advisory GHSA-2756-j7rr-9464, reached through exceljs).
+- Override `uuid` to 11.1.1 (GHSA-w5hq-g745-h8pq, reached through exceljs). The remaining moderate advisories, none high or critical, are listed with the reasoning in [SECURITY.md](SECURITY.md#known-dependency-advisories).
+- Updated a transitive dependency (`cross-spawn`) to clear a critical advisory.
 
 ### Fixed
 - The "Report a security vulnerability" link in the issue chooser pointed at the repository's old name.
@@ -104,17 +107,8 @@ First beta. Pennyloom is now safe by default (sign-in, loopback bind, hardened u
 - The heuristic spec guess no longer throws on odd files (a single column, an empty or unnamed header cell, more than 200 blank lines after the header); it returns a valid spec whose placeholder columns show up as a missing-column anomaly in the preview. Found by fuzzing.
 - `schema.ts` now declares the `mcp_audit_at` index that the migrations already create.
 
-### Changed
-- `docker-compose.yml` pins the image to `ghcr.io/sp1thas/pennyloom:0.9.0-beta.1` instead of `latest`, which pre-releases do not get; set the version there to upgrade.
-- `npm run dev` and `npm start` bind to `127.0.0.1` by default; the UI shows a warning banner when reached through a non-loopback host.
-- Renamed the project from Ledgerlens to **Pennyloom** (package, UI, MCP server name, export file name).
-- Documented the minimum Node version (22, required by better-sqlite3 13) and enforce it with `engines` and `.nvmrc`.
-- README test description now matches the test suite; `.env.example` lists every environment variable the code reads.
-
-### Security
-- Override `unzipper` to 0.12.5 (zip-slip advisory GHSA-2756-j7rr-9464, reached through exceljs).
-- Override `uuid` to 11.1.1 (GHSA-w5hq-g745-h8pq, reached through exceljs). The remaining moderate advisories, none high or critical, are listed with the reasoning in [SECURITY.md](SECURITY.md#known-dependency-advisories).
-- Updated a transitive dependency (`cross-spawn`) to clear a critical advisory.
+### Documentation
+- Cloud design draft ([docs/cloud/design.md](docs/cloud/design.md)) for the M6 go/no-go gate (#44): one encrypted SQLite file per household with Litestream point-in-time recovery to EU object storage, migrations across many files, noisy-neighbour limits, a sourced comparison of EU hosts (Hetzner, Scaleway, OVHcloud; prices read on 2026-12-09 or marked not verified), OIDC sign-in reusing the server-side session model, OAuth for MCP per the MCP authorization spec, OpenRouter zero-data-retention routing with per-household spend caps, GDPR roles, DPA, sub-processor and DPIA outlines, data subject rights and breach process, security, a cost-per-household estimate and open questions. Self-hosting stays first-class, free and AGPL. Published in the docs site sidebar; `site/scripts/sync-docs.mjs` now also syncs listed pages from subfolders of `docs/`.
 
 ## [0.1.0]
 
