@@ -5,6 +5,7 @@ export const DATE_FORMATS = [
   "DD.MM.YYYY",
   "MM/DD/YYYY",
   "DD/MM/YY",
+  "DD.MM.YY",
   "YYYY/MM/DD",
 ] as const;
 
@@ -53,13 +54,20 @@ export function parseDateValue(raw: string, format: DateFormat): string | null {
     .split(separator)
     .map((token) => token.toUpperCase());
   const numbers: Record<string, number> = {};
-  order.forEach((token, index) => {
-    if (token === "YYYY" || token === "YY") numbers.Y = Number(parts[index]);
-    if (token === "MM") numbers.M = Number(parts[index]);
-    if (token === "DD") numbers.D = Number(parts[index]);
-  });
+  for (const [index, token] of order.entries()) {
+    const part = parts[index];
+    // The year must have exactly the digits the format names: "26" read with a
+    // four-digit-year format is not the year 0026, and "2026" is not a "YY".
+    if (token === "YYYY" || token === "YY") {
+      if (part.length !== token.length) return null;
+      numbers.Y = Number(part);
+    }
+    if (token === "MM") numbers.M = Number(part);
+    if (token === "DD") numbers.D = Number(part);
+  }
   let year = numbers.Y;
   if (format.includes("YY") && !format.includes("YYYY")) {
+    // Two-digit years pivot at 70: 00-69 are 20xx, 70-99 are 19xx.
     year += year < 70 ? 2000 : 1900;
   }
   if (!year || !numbers.M || !numbers.D) return null;
@@ -140,12 +148,14 @@ export function guessDateFormat(values: string[]): DateFormat {
     if (ISO.test(text)) return "YYYY-MM-DD";
     const match = /^(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})$/.exec(text);
     if (!match) continue;
-    const [, first, separator, second] = match;
+    const [, first, separator, second, third] = match;
     if (first.length === 4) return separator === "/" ? "YYYY/MM/DD" : "YYYY-MM-DD";
-    const format = separator === "/" ? "DD/MM/YYYY" : separator === "." ? "DD.MM.YYYY" : "DD-MM-YYYY";
-    if (Number(first) > 12 && Number(second) <= 12) return format;
-    if (Number(second) > 12) return format.replace("DD", "MM").replace("MM", "DD") as DateFormat;
-    return format;
+    if (third.length === 2) {
+      if (separator === "/") return "DD/MM/YY";
+      if (separator === ".") return "DD.MM.YY";
+    }
+    if (separator === "/" && Number(first) <= 12 && Number(second) > 12) return "MM/DD/YYYY";
+    return separator === "/" ? "DD/MM/YYYY" : separator === "." ? "DD.MM.YYYY" : "DD-MM-YYYY";
   }
   return "YYYY-MM-DD";
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyParserSpec } from "@/lib/parser/apply";
 import { guessSpec } from "@/lib/parser/guess";
-import { parseAmountValue, parseDateValue } from "@/lib/parser/values";
+import { guessDateFormat, parseAmountValue, parseDateValue } from "@/lib/parser/values";
 import { fingerprint, similarityKey } from "@/lib/dedup";
 import { matcherMatches, testMatcher } from "@/lib/rules/engine";
 import { vendorToken } from "@/lib/parser/normalize";
@@ -35,6 +35,51 @@ describe("values", () => {
     expect(parseDateValue("2025-09-02 10:22:11", "YYYY-MM-DD")).toBe("2025-09-02");
     expect(parseDateValue("31/02/2025", "DD/MM/YYYY")).toBeNull();
     expect(parseDateValue("09/02/2025", "MM/DD/YYYY")).toBe("2025-09-02");
+  });
+
+  it("parses two-digit years with DD.MM.YY and DD/MM/YY, pivoting at 70", () => {
+    expect(parseDateValue("02.01.26", "DD.MM.YY")).toBe("2026-01-02");
+    expect(parseDateValue("31.12.99", "DD.MM.YY")).toBe("1999-12-31");
+    expect(parseDateValue("01.01.69", "DD.MM.YY")).toBe("2069-01-01");
+    expect(parseDateValue("01.01.70", "DD.MM.YY")).toBe("1970-01-01");
+    expect(parseDateValue("2.1.26", "DD.MM.YY")).toBe("2026-01-02");
+    expect(parseDateValue("02.01.26.", "DD.MM.YY")).toBe("2026-01-02");
+    expect(parseDateValue("29.02.25", "DD.MM.YY")).toBeNull();
+    expect(parseDateValue("02/01/26", "DD/MM/YY")).toBe("2026-01-02");
+    expect(parseDateValue("02/01/26", "DD.MM.YY")).toBeNull();
+  });
+
+  it("rejects a year with the wrong number of digits for the format", () => {
+    expect(parseDateValue("02.01.26", "DD.MM.YYYY")).toBeNull();
+    expect(parseDateValue("02/01/26", "DD/MM/YYYY")).toBeNull();
+    expect(parseDateValue("02-01-26", "DD-MM-YYYY")).toBeNull();
+    expect(parseDateValue("01/02/26", "MM/DD/YYYY")).toBeNull();
+    expect(parseDateValue("26/01/02", "YYYY/MM/DD")).toBeNull();
+    expect(parseDateValue("02.01.026", "DD.MM.YYYY")).toBeNull();
+    expect(parseDateValue("02.01.2026", "DD.MM.YY")).toBeNull();
+    expect(parseDateValue("02/01/2026", "DD/MM/YY")).toBeNull();
+    expect(parseDateValue("02.01.2026", "DD.MM.YYYY")).toBe("2026-01-02");
+  });
+
+  it("guesses the date format from samples", () => {
+    expect(guessDateFormat(["02.01.26", "31.12.25"])).toBe("DD.MM.YY");
+    expect(guessDateFormat(["02/01/26"])).toBe("DD/MM/YY");
+    expect(guessDateFormat(["02.01.2026"])).toBe("DD.MM.YYYY");
+    expect(guessDateFormat(["31/01/2026"])).toBe("DD/MM/YYYY");
+    expect(guessDateFormat(["02-01-2026"])).toBe("DD-MM-YYYY");
+    expect(guessDateFormat(["01/31/2026"])).toBe("MM/DD/YYYY");
+    expect(guessDateFormat(["2026/01/31"])).toBe("YYYY/MM/DD");
+    expect(guessDateFormat(["2026-01-31 10:00"])).toBe("YYYY-MM-DD");
+    expect(guessDateFormat(["not a date"])).toBe("YYYY-MM-DD");
+  });
+
+  it("accepts DD.MM.YY in a parser spec and imports with it", () => {
+    const csv = "Date;Description;Amount\n02.01.26;BAECKEREI MUSTER;-3,20\n31.12.25;GEHALT BEISPIEL GMBH;2100,00\n";
+    const guess = guessSpec(csv);
+    expect(guess.spec.dateFormat).toBe("DD.MM.YY");
+    expect(parserSpecSchema.safeParse(guess.spec).success).toBe(true);
+    const parsed = applyParserSpec(csv, guess.spec);
+    expect(parsed.transactions.map((txn) => txn.postedAt)).toEqual(["2026-01-02", "2025-12-31"]);
   });
 });
 

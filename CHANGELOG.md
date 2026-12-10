@@ -4,8 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Parser specs accept the date format `DD.MM.YY` (for example `02.01.26`), printed by several German exports (#112). Two-digit years read as 20xx for 00-69 and 19xx for 70-99, as `DD/MM/YY` already did. The spec guesser picks `DD.MM.YY` or `DD/MM/YY` when the sample dates have a two-digit year, and the parser-author prompt names the new format.
+
 ### Changed
 - Greek UI wording is more consistent (#113): one rendering per recurring term (ledger is «βιβλίο κινήσεων», the COICOP levels are διαίρεση, ομάδα, τάξη and «τελική κατηγορία», the widening prompt is «πρόταση γενίκευσης», settled is «τακτοποιημένος», browser is «πρόγραμμα περιήγησης», AI stays «AI», a person is «πρόσωπο»), plus a spelling fix. Only Greek values changed; keys and placeholders are the same.
+
+### Fixed
+- A date whose year has the wrong number of digits for the parser's format is now a bad date instead of a wrong one (#112). `02.01.26` read with `DD.MM.YYYY` used to import as the year 0026, and `02/01/2026` read with `DD/MM/YY` as the year 4026; both are now skipped and reported, so a parser with the wrong format is caught by the bad-date check instead of importing nonsense dates.
+- The spec guesser now picks `MM/DD/YYYY` when the first sample date can only be month-first (for example `01/31/2026`); it used to answer `DD/MM/YYYY` there.
 
 ### Documentation
 - The install docs no longer say the beta image is missing from GHCR, and every quick start mentions the one-time setup code (from `docker compose logs`) or `PENNYLOOM_PASSWORD`.

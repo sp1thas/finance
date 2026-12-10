@@ -12,7 +12,7 @@ Your job has two halves:
 Spec rules:
 - Column values MUST be the exact header strings from the file, character for character.
 - Use "amount" when one signed column holds the amount. Use "debit" and "credit" when the file has two separate columns.
-- dateFormat must be one of the enum values in the schema. If the file prints 02/09/2025 it is DD/MM/YYYY.
+- dateFormat must be one of the enum values in the schema. If the file prints 02/09/2025 it is DD/MM/YYYY; 02.09.25 (two-digit year) is DD.MM.YY.
 - decimalFormat is "comma" for 1.234,56 and "dot" for 1,234.56. thousandsSeparator then names the other separator.
 - signConvention "invert" only when outflows are printed as positive numbers.
 - statusFilter keeps only the listed status values (for example COMPLETED). Leave it null when there is no status column.

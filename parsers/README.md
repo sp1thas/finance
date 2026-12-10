@@ -47,7 +47,7 @@ The spec is validated by `parserSpecSchema` in `src/lib/parser/spec.ts`, which i
 | `columns.status` | none | header of a status column, used with `statusFilter` |
 | `columns.currency` | none | header of a per-row currency code |
 | `columns.reference` | none | header of a bank reference |
-| `dateFormat` | required | one of `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `MM/DD/YYYY`, `DD/MM/YY`, `YYYY/MM/DD` |
+| `dateFormat` | required | one of `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `MM/DD/YYYY`, `DD/MM/YY`, `DD.MM.YY`, `YYYY/MM/DD`. `YYYY` needs a four-digit year and `YY` a two-digit one (00-69 read as 20xx, 70-99 as 19xx); a date with the wrong number of year digits is a bad date |
 | `decimalFormat` | `"dot"` | `"dot"` for `12.34`, `"comma"` for `12,34` |
 | `thousandsSeparator` | `"none"` | `"none"`, `"dot"` (`1.234,56`), `"comma"` (`1,234.56`) or `"space"` (`1 234,56`) |
 | `signConvention` | `"as-is"` | `"invert"` when the bank prints money out as positive and money in as negative |
